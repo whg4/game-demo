@@ -1,0 +1,87 @@
+[
+  {
+    "id": "undead-soldier",
+    "name": "不死士兵",
+    "category": "small",
+    "baseHP": 200,
+    "damage": 30,
+    "defense": 10,
+    "speed": 60,
+    "detectionRange": 150,
+    "attackRange": 30,
+    "attackDelay": 400,
+    "attackCooldown": 1200,
+    "soulsReward": 50,
+    "drops": [
+      { "itemId": "titanite-shard", "chance": 0.3 }
+    ]
+  },
+  {
+    "id": "skeleton",
+    "name": "骷髅",
+    "category": "small",
+    "baseHP": 150,
+    "damage": 35,
+    "defense": 5,
+    "speed": 80,
+    "detectionRange": 120,
+    "attackRange": 28,
+    "attackDelay": 350,
+    "attackCooldown": 1000,
+    "soulsReward": 40,
+    "drops": [
+      { "itemId": "bone-shard", "chance": 0.4 }
+    ]
+  },
+  {
+    "id": "giant-rat",
+    "name": "大老鼠",
+    "category": "small",
+    "baseHP": 120,
+    "damage": 25,
+    "defense": 8,
+    "speed": 90,
+    "detectionRange": 100,
+    "attackRange": 22,
+    "attackDelay": 300,
+    "attackCooldown": 800,
+    "soulsReward": 30,
+    "drops": [
+      { "itemId": "antidote", "chance": 0.5 }
+    ]
+  },
+  {
+    "id": "black-knight",
+    "name": "黑骑士",
+    "category": "elite",
+    "baseHP": 800,
+    "damage": 80,
+    "defense": 40,
+    "speed": 50,
+    "detectionRange": 200,
+    "attackRange": 35,
+    "attackDelay": 500,
+    "attackCooldown": 2000,
+    "soulsReward": 500,
+    "drops": [
+      { "itemId": "titanite-shard", "chance": 0.8 }
+    ]
+  },
+  {
+    "id": "ash-judge",
+    "name": "灰烬审判者",
+    "category": "boss",
+    "baseHP": 2500,
+    "damage": 60,
+    "defense": 25,
+    "speed": 45,
+    "detectionRange": 400,
+    "attackRange": 40,
+    "attackDelay": 600,
+    "attackCooldown": 1500,
+    "soulsReward": 3000,
+    "drops": [
+      { "itemId": "titanite-shard", "chance": 1.0 }
+    ]
+  }
+]

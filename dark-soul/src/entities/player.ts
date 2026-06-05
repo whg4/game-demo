@@ -1,0 +1,476 @@
+import { Entity } from './entity';
+import type { Vector2, Direction, PlayerStats, EquipmentSlots, InventoryItem } from '../types';
+import type { GameEngine } from '../core/engine';
+import { vec2Normalize, directionToVector, vec2Add } from '../utils/math';
+import { clamp } from '../utils/math';
+
+export class Player extends Entity {
+  stats: PlayerStats;
+  equipment: EquipmentSlots;
+  inventory: InventoryItem[] = [];
+
+  // 体力
+  stamina: number = 100;
+  staminaRecoveryRate: number = 15;
+  staminaRecoveryDelay: number = 0;
+  private staminaRecoveryDelayMax: number = 500;
+
+  // 战斗状态
+  isAttacking: boolean = false;
+  isDodging: boolean = false;
+  isBlocking: boolean = false;
+  isExhausted: boolean = false;
+
+  // 连击
+  attackCombo: number = 0;
+  lastAttackTime: number = 0;
+  private comboWindow: number = 500;
+  attackHitboxActive: boolean = false;
+  private attackTimer: number = 0;
+  private attackDuration: number = 200;
+
+  // 闪避
+  dodgeTimer: number = 0;
+  dodgeDuration: number = 300;
+  dodgeSpeed: number = 400;
+  dodgeDirection: Vector2 = { x: 0, y: 1 };
+
+  // 无敌
+  iFrameDuration: number = 300;
+
+  // 移动速度
+  moveSpeed: number = 150;
+
+  // 血迹
+  bloodstain: { position: Vector2; souls: number } | null = null;
+
+  // 重生点
+  respawnPoint: Vector2 = { x: 0, y: 0 };
+
+  constructor(position: Vector2) {
+    super(position);
+    this.collisionLayer = 'player';
+    this.bounds = { x: 0, y: 0, width: 24, height: 24 };
+    this.frameWidth = 32;
+    this.frameHeight = 32;
+    this.animationSpeed = 120;
+
+    this.stats = {
+      level: 1,
+      souls: 0,
+      heldSouls: 0,
+      vitality: 10,
+      endurance: 10,
+      strength: 10,
+      dexterity: 10,
+      intelligence: 10,
+      faith: 10,
+      maxHP: 700,
+      maxStamina: 130,
+      maxEquipLoad: 60,
+    };
+
+    this.equipment = {
+      weapon1: 'long-sword',
+      weapon2: null,
+      helmet: null,
+      chest: null,
+      gloves: null,
+      boots: null,
+      ring1: null,
+      ring2: null,
+    };
+
+    this.maxHP = this.stats.maxHP;
+    this.hp = this.maxHP;
+    this.stamina = this.stats.maxStamina;
+    this.respawnPoint = { ...position };
+  }
+
+  update(deltaTime: number): void {
+    super.update(deltaTime);
+
+    if (this.isDead()) return;
+
+    this.updateStamina(deltaTime);
+    this.updateDodge(deltaTime);
+    this.updateAttack(deltaTime);
+    this.handleMovement(deltaTime);
+    this.handleCombat();
+  }
+
+  render(ctx: CanvasRenderingContext2D, camera: import('../core/camera').Camera): void {
+    const screen = camera.worldToScreen(this.position);
+
+    // 受击闪烁
+    if (this.isInvincible && Math.floor(Date.now() / 80) % 2 === 0) {
+      ctx.globalAlpha = 0.4;
+    }
+
+    if (this.spriteSheet) {
+      const row = this.getDirectionRow();
+      const flipX = this.facing === 'left' || this.facing === 'up-left' || this.facing === 'down-left';
+      ctx.save();
+      const cx = screen.x;
+      const cy = screen.y;
+      ctx.translate(cx, cy);
+      if (flipX) ctx.scale(-1, 1);
+      ctx.drawImage(
+        this.spriteSheet,
+        this.currentFrame * this.frameWidth, row * this.frameHeight,
+        this.frameWidth, this.frameHeight,
+        -this.frameWidth / 2, -this.frameHeight / 2,
+        this.frameWidth, this.frameHeight
+      );
+      ctx.restore();
+    } else {
+      // 占位渲染：身体
+      ctx.fillStyle = '#4488ff';
+      ctx.fillRect(
+        screen.x - this.bounds.width / 2,
+        screen.y - this.bounds.height / 2,
+        this.bounds.width,
+        this.bounds.height
+      );
+
+      // 方向指示（小三角）
+      const dir = directionToVector(this.facing);
+      ctx.fillStyle = '#88bbff';
+      ctx.beginPath();
+      ctx.arc(screen.x + dir.x * 14, screen.y + dir.y * 14, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 攻击范围指示
+      if (this.isAttacking) {
+        ctx.strokeStyle = 'rgba(255,255,100,0.6)';
+        ctx.lineWidth = 2;
+        const attackRange = 30;
+        ctx.beginPath();
+        ctx.arc(
+          screen.x + dir.x * attackRange,
+          screen.y + dir.y * attackRange,
+          12, 0, Math.PI * 2
+        );
+        ctx.stroke();
+      }
+    }
+
+    ctx.globalAlpha = 1;
+  }
+
+  protected getPlaceholderColor(): string {
+    return '#4488ff';
+  }
+
+  // ── 移动 ──
+
+  private handleMovement(deltaTime: number): void {
+    if (this.isAttacking || this.isDodging || this.isExhausted) return;
+
+    const input = this.engine.input;
+    let dx = 0;
+    let dy = 0;
+
+    if (input.isKeyDown('KeyW') || input.isKeyDown('ArrowUp')) dy = -1;
+    if (input.isKeyDown('KeyS') || input.isKeyDown('ArrowDown')) dy = 1;
+    if (input.isKeyDown('KeyA') || input.isKeyDown('ArrowLeft')) dx = -1;
+    if (input.isKeyDown('KeyD') || input.isKeyDown('ArrowRight')) dx = 1;
+
+    if (dx === 0 && dy === 0) {
+      this.state = 'idle';
+      return;
+    }
+
+    // 更新朝向
+    this.updateFacing(dx, dy);
+
+    // 标准化对角线移动
+    const dir = vec2Normalize({ x: dx, y: dy });
+    this.move(dir, this.moveSpeed, deltaTime);
+    this.state = 'walking';
+  }
+
+  private updateFacing(dx: number, dy: number): void {
+    if (dx === 0 && dy === -1) this.facing = 'up';
+    else if (dx === 0 && dy === 1) this.facing = 'down';
+    else if (dx === -1 && dy === 0) this.facing = 'left';
+    else if (dx === 1 && dy === 0) this.facing = 'right';
+    else if (dx === -1 && dy === -1) this.facing = 'up-left';
+    else if (dx === 1 && dy === -1) this.facing = 'up-right';
+    else if (dx === -1 && dy === 1) this.facing = 'down-left';
+    else if (dx === 1 && dy === 1) this.facing = 'down-right';
+  }
+
+  // ── 战斗输入 ──
+
+  private handleCombat(): void {
+    const input = this.engine.input;
+
+    if (this.isExhausted) return;
+
+    // 轻攻击
+    if (input.isKeyPressed('KeyJ') || input.isMousePressed(0)) {
+      this.lightAttack();
+    }
+
+    // 重攻击
+    if (input.isKeyPressed('KeyK') || input.isMousePressed(2)) {
+      this.heavyAttack();
+    }
+
+    // 闪避
+    if (input.isKeyPressed('Space')) {
+      this.dodge();
+    }
+
+    // 格挡
+    if (input.isKeyDown('KeyL') || input.isKeyDown('ShiftLeft')) {
+      this.startBlock();
+    } else {
+      this.stopBlock();
+    }
+  }
+
+  // ── 轻攻击 ──
+
+  lightAttack(): void {
+    if (this.stamina < 10 || this.isAttacking || this.isDodging) return;
+
+    this.stamina -= 10;
+    this.staminaRecoveryDelay = this.staminaRecoveryDelayMax;
+
+    const now = Date.now();
+    if (now - this.lastAttackTime < this.comboWindow) {
+      this.attackCombo = (this.attackCombo + 1) % 3;
+    } else {
+      this.attackCombo = 0;
+    }
+    this.lastAttackTime = now;
+
+    this.isAttacking = true;
+    this.attackHitboxActive = true;
+    this.attackTimer = this.attackDuration;
+    this.state = 'attacking';
+  }
+
+  // ── 重攻击 ──
+
+  heavyAttack(): void {
+    if (this.stamina < 25 || this.isAttacking || this.isDodging) return;
+
+    this.stamina -= 25;
+    this.staminaRecoveryDelay = this.staminaRecoveryDelayMax;
+
+    this.isAttacking = true;
+    this.attackHitboxActive = true;
+    this.attackTimer = this.attackDuration * 1.5;
+    this.attackCombo = 0;
+    this.state = 'attacking';
+  }
+
+  // ── 闪避 ──
+
+  dodge(): void {
+    if (this.stamina < 20 || this.isDodging) return;
+
+    this.stamina -= 20;
+    this.staminaRecoveryDelay = this.staminaRecoveryDelayMax;
+
+    this.isDodging = true;
+    this.isInvincible = true;
+    this.invincibleTimer = this.iFrameDuration;
+    this.dodgeTimer = this.dodgeDuration;
+    this.dodgeDirection = directionToVector(this.facing);
+    this.state = 'dodging';
+  }
+
+  // ── 格挡 ──
+
+  startBlock(): void {
+    if (this.isAttacking || this.isDodging) return;
+    this.isBlocking = true;
+    this.state = 'blocking';
+  }
+
+  stopBlock(): void {
+    this.isBlocking = false;
+    if (this.state === 'blocking') {
+      this.state = 'idle';
+    }
+  }
+
+  // ── 体力系统 ──
+
+  private updateStamina(deltaTime: number): void {
+    // 耗尽惩罚
+    if (this.isExhausted) {
+      this.staminaRecoveryDelay -= deltaTime;
+      if (this.staminaRecoveryDelay <= 0) {
+        this.isExhausted = false;
+      }
+      return;
+    }
+
+    // 格挡持续消耗
+    if (this.isBlocking) {
+      this.stamina -= 0.15 * (deltaTime / 16.67);
+      if (this.stamina <= 0) {
+        this.stamina = 0;
+        this.isExhausted = true;
+        this.staminaRecoveryDelay = 1500;
+        this.stopBlock();
+      }
+      return;
+    }
+
+    // 攻击/闪避后延迟恢复
+    if (this.staminaRecoveryDelay > 0) {
+      this.staminaRecoveryDelay -= deltaTime;
+      return;
+    }
+
+    // 恢复体力
+    this.stamina = Math.min(
+      this.stats.maxStamina,
+      this.stamina + (this.staminaRecoveryRate * deltaTime) / 1000
+    );
+  }
+
+  // ── 闪避更新 ──
+
+  private updateDodge(deltaTime: number): void {
+    if (!this.isDodging) return;
+
+    this.dodgeTimer -= deltaTime;
+    const dt = deltaTime / 1000;
+    this.position.x += this.dodgeDirection.x * this.dodgeSpeed * dt;
+    this.position.y += this.dodgeDirection.y * this.dodgeSpeed * dt;
+
+    if (this.dodgeTimer <= 0) {
+      this.isDodging = false;
+      if (this.state === 'dodging') this.state = 'idle';
+    }
+  }
+
+  // ── 攻击更新 ──
+
+  private updateAttack(deltaTime: number): void {
+    if (!this.isAttacking) return;
+
+    this.attackTimer -= deltaTime;
+    if (this.attackTimer <= 0) {
+      this.isAttacking = false;
+      this.attackHitboxActive = false;
+      if (this.state === 'attacking') this.state = 'idle';
+    }
+  }
+
+  // ── 受伤 ──
+
+  takeDamage(amount: number, source?: Entity): void {
+    if (this.isInvincible || this.isDead()) return;
+
+    let finalDamage = amount;
+
+    // 格挡减伤
+    if (this.isBlocking && source) {
+      const blockAngle = Math.abs(this.angleTo(source));
+      // 正面格挡减伤50%
+      finalDamage = Math.floor(amount * 0.5);
+      this.stamina -= 15;
+      if (this.stamina <= 0) {
+        this.stamina = 0;
+        this.isExhausted = true;
+        this.staminaRecoveryDelay = 1500;
+        this.stopBlock();
+      }
+    }
+
+    this.hp = Math.max(0, this.hp - finalDamage);
+
+    // 受击后短暂无敌
+    this.isInvincible = true;
+    this.invincibleTimer = 300;
+
+    // 受击硬直
+    this.isAttacking = false;
+    this.attackHitboxActive = false;
+    this.state = 'hurt';
+
+    if (this.hp <= 0) {
+      this.die();
+    }
+  }
+
+  // ── 死亡 ──
+
+  die(): void {
+    // 丢弃灵魂到血迹
+    if (this.stats.heldSouls > 0) {
+      this.bloodstain = {
+        position: { ...this.position },
+        souls: this.stats.heldSouls,
+      };
+      this.stats.heldSouls = 0;
+    }
+
+    this.state = 'dead';
+    this.active = false;
+    this.hp = 0;
+  }
+
+  // ── 重生 ──
+
+  respawn(): void {
+    this.hp = this.maxHP;
+    this.stamina = this.stats.maxStamina;
+    this.isExhausted = false;
+    this.isAttacking = false;
+    this.isDodging = false;
+    this.isBlocking = false;
+    this.isInvincible = false;
+    this.invincibleTimer = 0;
+    this.state = 'idle';
+    this.active = true;
+    this.position = { ...this.respawnPoint };
+  }
+
+  // ── 拾取血迹 ──
+
+  collectBloodstain(): void {
+    if (!this.bloodstain) return;
+    this.stats.heldSouls += this.bloodstain.souls;
+    this.bloodstain = null;
+  }
+
+  // ── 升级 ──
+
+  getLevelUpCost(): number {
+    return this.stats.level * 50 + 100;
+  }
+
+  canLevelUp(): boolean {
+    return this.stats.heldSouls >= this.getLevelUpCost();
+  }
+
+  levelUp(stat: keyof PlayerStats): boolean {
+    if (!this.canLevelUp()) return false;
+    if (!['vitality', 'endurance', 'strength', 'dexterity', 'intelligence', 'faith'].includes(stat as string)) {
+      return false;
+    }
+
+    this.stats.heldSouls -= this.getLevelUpCost();
+    this.stats.level++;
+    (this.stats as any)[stat]++;
+
+    // 重新计算派生属性
+    this.stats.maxHP = 400 + this.stats.vitality * 30;
+    this.stats.maxStamina = 80 + this.stats.endurance * 5;
+    this.stats.maxEquipLoad = 40 + this.stats.endurance * 2;
+
+    this.maxHP = this.stats.maxHP;
+    this.hp = this.maxHP;
+
+    return true;
+  }
+}

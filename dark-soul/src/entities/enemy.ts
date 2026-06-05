@@ -1,0 +1,320 @@
+import { Entity } from './entity';
+import type { EnemyData, AIState, Vector2 } from '../types';
+import { vec2Normalize, vec2Sub } from '../utils/math';
+import { chance } from '../utils/random';
+
+export class Enemy extends Entity {
+  enemyData: EnemyData;
+
+  // AI
+  aiState: AIState = 'patrol';
+  private target: Entity | null = null;
+  private patrolPoints: Vector2[];
+  private currentPatrolIndex: number = 0;
+  private waitTimer: number = 0;
+  private alertTimer: number = 0;
+  private alertDuration: number = 1000;
+
+  // 战斗
+  isAttacking: boolean = false;
+  private attackCooldownTimer: number = 0;
+  private attackTimer: number = 0;
+  canBlock: boolean = false;
+  isBlocking: boolean = false;
+
+  // 配置
+  private detectionRange: number;
+  private attackRange: number;
+  private attackCooldown: number;
+  private attackDelay: number;
+  private moveSpeed: number;
+
+  // 掉落与奖励
+  drops: Array<{ itemId: string; chance: number }>;
+  soulsReward: number;
+
+  constructor(position: Vector2, data: EnemyData, patrolPoints?: Vector2[]) {
+    super(position);
+    this.enemyData = data;
+    this.collisionLayer = 'enemy';
+    this.bounds = { x: 0, y: 0, width: 24, height: 24 };
+
+    this.maxHP = data.baseHP;
+    this.hp = data.baseHP;
+    this.detectionRange = data.detectionRange;
+    this.attackRange = data.attackRange;
+    this.attackCooldown = data.attackCooldown;
+    this.attackDelay = data.attackDelay;
+    this.moveSpeed = data.speed;
+    this.drops = data.drops;
+    this.soulsReward = data.soulsReward;
+    this.canBlock = data.category !== 'small';
+    this.patrolPoints = patrolPoints ?? [{ ...position }];
+  }
+
+  update(deltaTime: number): void {
+    super.update(deltaTime);
+    if (this.isDead()) return;
+
+    this.updateAI(deltaTime);
+    this.updateAttackCooldown(deltaTime);
+  }
+
+  render(ctx: CanvasRenderingContext2D, camera: import('../core/camera').Camera): void {
+    if (!this.active) return;
+
+    const screen = camera.worldToScreen(this.position);
+
+    // 受击闪烁
+    if (this.isInvincible && Math.floor(Date.now() / 80) % 2 === 0) {
+      ctx.globalAlpha = 0.4;
+    }
+
+    // 占位渲染
+    ctx.fillStyle = this.getPlaceholderColor();
+    ctx.fillRect(
+      screen.x - this.bounds.width / 2,
+      screen.y - this.bounds.height / 2,
+      this.bounds.width,
+      this.bounds.height
+    );
+
+    // 攻击范围指示
+    if (this.isAttacking) {
+      ctx.strokeStyle = 'rgba(255,80,80,0.5)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const dir = this.target ? this.directionTo(this.target) : { x: 0, y: 1 };
+      ctx.arc(
+        screen.x + dir.x * this.attackRange,
+        screen.y + dir.y * this.attackRange,
+        10, 0, Math.PI * 2
+      );
+      ctx.stroke();
+    }
+
+    // 血条
+    if (this.hp < this.maxHP) {
+      const barWidth = 30;
+      const barHeight = 3;
+      const barX = screen.x - barWidth / 2;
+      const barY = screen.y - this.bounds.height / 2 - 6;
+      ctx.fillStyle = '#333';
+      ctx.fillRect(barX, barY, barWidth, barHeight);
+      ctx.fillStyle = '#c00';
+      ctx.fillRect(barX, barY, barWidth * (this.hp / this.maxHP), barHeight);
+    }
+
+    ctx.globalAlpha = 1;
+  }
+
+  protected getPlaceholderColor(): string {
+    switch (this.enemyData.category) {
+      case 'small': return '#cc4444';
+      case 'elite': return '#cc8800';
+      case 'boss': return '#cc0000';
+      default: return '#cc4444';
+    }
+  }
+
+  // ── AI 状态机 ──
+
+  private updateAI(deltaTime: number): void {
+    switch (this.aiState) {
+      case 'patrol':
+        this.doPatrol(deltaTime);
+        break;
+      case 'alert':
+        this.doAlert(deltaTime);
+        break;
+      case 'combat':
+        this.doCombat(deltaTime);
+        break;
+      case 'retreat':
+        this.doRetreat(deltaTime);
+        break;
+    }
+    this.detectPlayer();
+  }
+
+  private doPatrol(deltaTime: number): void {
+    if (this.patrolPoints.length === 0) return;
+
+    const target = this.patrolPoints[this.currentPatrolIndex];
+    const dx = target.x - this.position.x;
+    const dy = target.y - this.position.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    if (dist < 5) {
+      this.waitTimer -= deltaTime;
+      if (this.waitTimer <= 0) {
+        this.currentPatrolIndex = (this.currentPatrolIndex + 1) % this.patrolPoints.length;
+        this.waitTimer = 2000 + Math.random() * 3000;
+      }
+      this.state = 'idle';
+    } else {
+      const dir = vec2Normalize({ x: dx, y: dy });
+      this.move(dir, this.moveSpeed * 0.5, deltaTime);
+      this.updateFacingFromVector(dir);
+      this.state = 'walking';
+    }
+  }
+
+  private doAlert(deltaTime: number): void {
+    this.alertTimer -= deltaTime;
+    if (this.target) {
+      this.updateFacingFromVector(this.directionTo(this.target));
+    }
+    this.state = 'idle';
+    if (this.alertTimer <= 0) {
+      this.aiState = 'combat';
+    }
+  }
+
+  private doCombat(deltaTime: number): void {
+    if (!this.target || this.target.isDead()) {
+      this.aiState = 'retreat';
+      return;
+    }
+
+    const dist = this.distanceTo(this.target);
+
+    if (dist > this.detectionRange * 1.5) {
+      this.aiState = 'retreat';
+      return;
+    }
+
+    if (dist <= this.attackRange) {
+      this.state = 'idle';
+      this.updateFacingFromVector(this.directionTo(this.target));
+
+      // 攻击判定
+      if (this.attackCooldownTimer <= 0 && !this.isAttacking) {
+        if (chance(0.7)) {
+          this.performAttack();
+        }
+      }
+
+      // 格挡判定
+      if (this.canBlock && this.target instanceof Entity) {
+        const target = this.target as any;
+        if (target.isAttacking && chance(0.3)) {
+          this.performBlock();
+        }
+      }
+    } else {
+      // 追击
+      const dir = this.directionTo(this.target);
+      this.move(dir, this.moveSpeed, deltaTime);
+      this.updateFacingFromVector(dir);
+      this.state = 'walking';
+    }
+  }
+
+  private doRetreat(deltaTime: number): void {
+    if (this.target) {
+      const dir = vec2Normalize(vec2Sub(this.position, this.target.position));
+      this.move(dir, this.moveSpeed * 0.5, deltaTime);
+      this.updateFacingFromVector(dir);
+    }
+
+    const dist = this.target ? this.distanceTo(this.target) : Infinity;
+    if (dist > this.detectionRange * 1.5 || !this.target) {
+      this.aiState = 'patrol';
+      this.target = null;
+    }
+    this.state = 'walking';
+  }
+
+  private detectPlayer(): void {
+    const player = this.engine?.getPlayer();
+    if (!player || player.isDead()) return;
+
+    const dist = this.distanceTo(player);
+
+    if (dist < this.detectionRange && this.aiState === 'patrol') {
+      this.aiState = 'alert';
+      this.target = player;
+      this.alertTimer = this.alertDuration;
+    }
+  }
+
+  // ── 攻击 ──
+
+  performAttack(): void {
+    this.isAttacking = true;
+    this.attackTimer = this.attackDelay;
+    this.attackCooldownTimer = this.attackCooldown;
+    this.state = 'attacking';
+
+    setTimeout(() => {
+      if (this.target && !this.target.isDead() && this.distanceTo(this.target) <= this.attackRange * 1.2) {
+        this.target.takeDamage(this.enemyData.damage, this);
+      }
+      this.isAttacking = false;
+      if (this.state === 'attacking') this.state = 'idle';
+    }, this.attackDelay);
+  }
+
+  performBlock(): void {
+    this.isBlocking = true;
+    setTimeout(() => {
+      this.isBlocking = false;
+    }, 800);
+  }
+
+  private updateAttackCooldown(deltaTime: number): void {
+    if (this.attackCooldownTimer > 0) {
+      this.attackCooldownTimer -= deltaTime;
+    }
+  }
+
+  // ── 受伤 ──
+
+  takeDamage(amount: number, source?: Entity): void {
+    if (this.isInvincible || this.isDead()) return;
+
+    let finalDamage = amount;
+    if (this.isBlocking) {
+      finalDamage = Math.floor(amount * 0.3);
+    }
+
+    this.hp = Math.max(0, this.hp - finalDamage);
+
+    // 被击中硬直
+    this.isInvincible = true;
+    this.invincibleTimer = 200;
+
+    if (this.hp <= 0) {
+      this.die();
+    } else {
+      // 被攻击后进入战斗
+      if (source && this.aiState === 'patrol') {
+        this.aiState = 'combat';
+        this.target = source;
+      }
+    }
+  }
+
+  // ── 死亡 ──
+
+  die(): void {
+    this.state = 'dead';
+    this.active = false;
+    // 掉落逻辑由外部系统处理
+  }
+
+  private updateFacingFromVector(dir: Vector2): void {
+    const angle = Math.atan2(dir.y, dir.x);
+    const deg = ((angle * 180) / Math.PI + 360) % 360;
+
+    if (deg >= 337.5 || deg < 22.5) this.facing = 'right';
+    else if (deg < 67.5) this.facing = 'down-right';
+    else if (deg < 112.5) this.facing = 'down';
+    else if (deg < 157.5) this.facing = 'down-left';
+    else if (deg < 202.5) this.facing = 'left';
+    else if (deg < 247.5) this.facing = 'up-left';
+    else if (deg < 292.5) this.facing = 'up';
+    else this.facing = 'up-right';
+  }
+}

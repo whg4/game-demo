@@ -1,0 +1,63 @@
+[
+  {
+    "id": "estus-flask",
+    "name": "原素瓶",
+    "type": "consumable",
+    "description": "篝火赐予的祝福，恢复500点生命",
+    "stackable": false,
+    "maxStack": 1,
+    "effect": { "type": "heal", "value": 500 }
+  },
+  {
+    "id": "green-blossom",
+    "name": "绿花草",
+    "type": "consumable",
+    "description": "恢复30点体力",
+    "stackable": true,
+    "maxStack": 10,
+    "effect": { "type": "restore-stamina", "value": 30 }
+  },
+  {
+    "id": "soul-of-lost-undead",
+    "name": "遗失不死人灵魂",
+    "type": "soul",
+    "description": "使用后获得200灵魂",
+    "stackable": true,
+    "maxStack": 99,
+    "effect": { "type": "gain-souls", "value": 200 }
+  },
+  {
+    "id": "humanity",
+    "name": "人性",
+    "type": "humanity",
+    "description": "恢复为人形态",
+    "stackable": true,
+    "maxStack": 99,
+    "effect": { "type": "gain-humanity", "value": 1 }
+  },
+  {
+    "id": "titanite-shard",
+    "name": "楔形石碎片",
+    "type": "material",
+    "description": "用于强化武器的基础材料",
+    "stackable": true,
+    "maxStack": 99
+  },
+  {
+    "id": "bone-shard",
+    "name": "骨头碎片",
+    "type": "material",
+    "description": "从骷髅身上掉落的骨头碎片",
+    "stackable": true,
+    "maxStack": 99
+  },
+  {
+    "id": "antidote",
+    "name": "解毒草",
+    "type": "consumable",
+    "description": "解除中毒状态",
+    "stackable": true,
+    "maxStack": 10,
+    "effect": { "type": "cure-poison", "value": 1 }
+  }
+]

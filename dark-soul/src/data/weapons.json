@@ -1,0 +1,80 @@
+[
+  {
+    "id": "dagger",
+    "name": "匕首",
+    "type": "dagger",
+    "damage": 80,
+    "scaling": { "str": 0.2, "dex": 0.8, "int": 0, "fth": 0 },
+    "weight": 1.5,
+    "staminaCost": 8,
+    "attackSpeed": 300,
+    "range": 20,
+    "comboLength": 4,
+    "description": "暗杀者的武器，攻速极快但伤害较低"
+  },
+  {
+    "id": "long-sword",
+    "name": "长剑",
+    "type": "straight-sword",
+    "damage": 120,
+    "scaling": { "str": 0.5, "dex": 0.5, "int": 0, "fth": 0 },
+    "weight": 3.0,
+    "staminaCost": 10,
+    "attackSpeed": 400,
+    "range": 28,
+    "comboLength": 3,
+    "description": "标准的直剑，平衡且可靠"
+  },
+  {
+    "id": "greatsword",
+    "name": "巨剑",
+    "type": "greatsword",
+    "damage": 200,
+    "scaling": { "str": 0.9, "dex": 0.1, "int": 0, "fth": 0 },
+    "weight": 8.0,
+    "staminaCost": 20,
+    "attackSpeed": 600,
+    "range": 36,
+    "comboLength": 2,
+    "description": "沉重的大剑，一击可碎骨"
+  },
+  {
+    "id": "spear",
+    "name": "长枪",
+    "type": "spear",
+    "damage": 100,
+    "scaling": { "str": 0.3, "dex": 0.7, "int": 0, "fth": 0 },
+    "weight": 4.0,
+    "staminaCost": 12,
+    "attackSpeed": 450,
+    "range": 40,
+    "comboLength": 3,
+    "description": "保持距离的刺击武器"
+  },
+  {
+    "id": "sorcerer-staff",
+    "name": "法师杖",
+    "type": "staff",
+    "damage": 60,
+    "scaling": { "str": 0, "dex": 0, "int": 1.0, "fth": 0 },
+    "weight": 2.0,
+    "staminaCost": 15,
+    "attackSpeed": 500,
+    "range": 120,
+    "comboLength": 1,
+    "description": "释放魔法弹的法杖"
+  },
+  {
+    "id": "rusted-sword",
+    "name": "生锈直剑",
+    "type": "straight-sword",
+    "damage": 80,
+    "scaling": { "str": 0.3, "dex": 0.3, "int": 0, "fth": 0 },
+    "weight": 2.5,
+    "staminaCost": 10,
+    "attackSpeed": 420,
+    "range": 26,
+    "comboLength": 3,
+    "description": "已经生锈的旧剑，但仍然锋利"
+  }
+]
