@@ -13,6 +13,19 @@
     "description": "暗杀者的武器，攻速极快但伤害较低"
   },
   {
+    "id": "curved-sword",
+    "name": "曲剑",
+    "type": "dagger",
+    "damage": 95,
+    "scaling": { "str": 0.3, "dex": 0.7, "int": 0, "fth": 0 },
+    "weight": 2.0,
+    "staminaCost": 9,
+    "attackSpeed": 320,
+    "range": 22,
+    "comboLength": 4,
+    "description": "弯曲的刀刃，流畅的连击"
+  },
+  {
     "id": "long-sword",
     "name": "长剑",
     "type": "straight-sword",
@@ -24,6 +37,32 @@
     "range": 28,
     "comboLength": 3,
     "description": "标准的直剑，平衡且可靠"
+  },
+  {
+    "id": "rusted-sword",
+    "name": "生锈直剑",
+    "type": "straight-sword",
+    "damage": 80,
+    "scaling": { "str": 0.3, "dex": 0.3, "int": 0, "fth": 0 },
+    "weight": 2.5,
+    "staminaCost": 10,
+    "attackSpeed": 420,
+    "range": 26,
+    "comboLength": 3,
+    "description": "已经生锈的旧剑，但仍然锋利"
+  },
+  {
+    "id": "broad-sword",
+    "name": "阔剑",
+    "type": "straight-sword",
+    "damage": 140,
+    "scaling": { "str": 0.6, "dex": 0.4, "int": 0, "fth": 0 },
+    "weight": 3.5,
+    "staminaCost": 12,
+    "attackSpeed": 420,
+    "range": 30,
+    "comboLength": 3,
+    "description": "宽阔的剑身，沉重的打击"
   },
   {
     "id": "greatsword",
@@ -39,6 +78,19 @@
     "description": "沉重的大剑，一击可碎骨"
   },
   {
+    "id": "black-knight-sword",
+    "name": "黑骑士剑",
+    "type": "greatsword",
+    "damage": 240,
+    "scaling": { "str": 0.8, "dex": 0.3, "int": 0, "fth": 0 },
+    "weight": 7.0,
+    "staminaCost": 18,
+    "attackSpeed": 550,
+    "range": 34,
+    "comboLength": 2,
+    "description": "黑骑士使用的火焰大剑"
+  },
+  {
     "id": "spear",
     "name": "长枪",
     "type": "spear",
@@ -50,6 +102,19 @@
     "range": 40,
     "comboLength": 3,
     "description": "保持距离的刺击武器"
+  },
+  {
+    "id": "halberd",
+    "name": "戟",
+    "type": "spear",
+    "damage": 130,
+    "scaling": { "str": 0.5, "dex": 0.5, "int": 0, "fth": 0 },
+    "weight": 6.0,
+    "staminaCost": 15,
+    "attackSpeed": 500,
+    "range": 42,
+    "comboLength": 2,
+    "description": "兼具劈砍和刺击的长柄武器"
   },
   {
     "id": "sorcerer-staff",
@@ -65,16 +130,16 @@
     "description": "释放魔法弹的法杖"
   },
   {
-    "id": "rusted-sword",
-    "name": "生锈直剑",
-    "type": "straight-sword",
+    "id": "sage-staff",
+    "name": "结晶法杖",
+    "type": "staff",
     "damage": 80,
-    "scaling": { "str": 0.3, "dex": 0.3, "int": 0, "fth": 0 },
+    "scaling": { "str": 0, "dex": 0, "int": 1.3, "fth": 0 },
     "weight": 2.5,
-    "staminaCost": 10,
-    "attackSpeed": 420,
-    "range": 26,
-    "comboLength": 3,
-    "description": "已经生锈的旧剑，但仍然锋利"
+    "staminaCost": 18,
+    "attackSpeed": 480,
+    "range": 130,
+    "comboLength": 1,
+    "description": "结晶老者留下的法杖，智力加成极高"
   }
 ]

@@ -80,5 +80,62 @@
         "text": "注意体力条！所有战斗动作都会消耗体力。"
       }
     ]
+  },
+  {
+    "id": "merchant-dialog",
+    "lines": [
+      {
+        "speaker": "游荡商人",
+        "text": "哦...又一个不死人。你需要什么吗？"
+      },
+      {
+        "speaker": "游荡商人",
+        "text": "这片聚落已经被空心人占据了，小心行事。",
+        "choices": [
+          { "text": "告诉我关于这个地方", "nextId": "merchant-lore" },
+          { "text": "有什么好东西卖吗？", "nextId": "merchant-trade" },
+          { "text": "再见", "nextId": "merchant-bye" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "merchant-lore",
+    "lines": [
+      {
+        "speaker": "游荡商人",
+        "text": "不死聚落...曾经是不死人的家园。"
+      },
+      {
+        "speaker": "游荡商人",
+        "text": "但当火焰开始熄灭，他们都变成了空心的躯壳。"
+      },
+      {
+        "speaker": "游荡商人",
+        "text": "深处有一位结晶老者，他守护着通往城堡的道路。击败他，你才能继续前行。"
+      }
+    ]
+  },
+  {
+    "id": "merchant-trade",
+    "lines": [
+      {
+        "speaker": "游荡商人",
+        "text": "我现在没有货物可卖...但我在地上留了些有用的东西。"
+      },
+      {
+        "speaker": "游荡商人",
+        "text": "在下水道里找找，也许会有惊喜。"
+      }
+    ]
+  },
+  {
+    "id": "merchant-bye",
+    "lines": [
+      {
+        "speaker": "游荡商人",
+        "text": "愿火焰指引你，不死人。"
+      }
+    ]
   }
 ]

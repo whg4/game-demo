@@ -4,10 +4,12 @@ import { Enemy } from './entities/enemy';
 import { Boss } from './entities/boss';
 import { ItemDrop } from './entities/item-drop';
 import { Level01 } from './levels/level-01';
+import { Level02 } from './levels/level-02';
 import { setWeaponDataCache } from './systems/equipment';
 import { setItemDataCache, InventorySystem, getItemData } from './systems/inventory';
 import { setDialogDataCache } from './ui/dialog';
 import { vec2Normalize, vec2Sub } from './utils/math';
+import type { Level } from './levels/level';
 
 import weaponsData from './data/weapons.json';
 import itemsData from './data/items.json';
@@ -40,7 +42,61 @@ async function main() {
     }
   };
 
+  // 关卡传送
+  engine.onLevelTransition = async (levelId: string) => {
+    const player = engine.getPlayer() as Player | null;
+    if (!player) return;
+
+    // 保存玩家状态
+    const playerState = {
+      stats: { ...player.stats },
+      equipment: { ...player.equipment },
+      inventory: player.inventory.map((i) => ({ ...i })),
+      hp: player.hp,
+      stamina: player.stamina,
+    };
+
+    // 加载新关卡
+    engine.entities.length = 0;
+    engine.traps.length = 0;
+
+    const level = createLevel(levelId);
+    await level.load(engine);
+    engine.setLevel(level);
+
+    // 恢复玩家
+    const newPlayer = new Player(level.spawnPoint);
+    Object.assign(newPlayer.stats, playerState.stats);
+    Object.assign(newPlayer.equipment, playerState.equipment);
+    newPlayer.inventory = playerState.inventory;
+    newPlayer.hp = playerState.hp;
+    newPlayer.maxHP = playerState.stats.maxHP;
+    newPlayer.stamina = playerState.stamina;
+    engine.addEntity(newPlayer);
+
+    // 重新挂钩子
+    for (const entity of engine.entities) {
+      if (entity instanceof Boss) hookBossEffects(entity, engine);
+      else if (entity instanceof Enemy) hookEnemyEffects(entity, engine);
+    }
+
+    // 物品拾取钩子
+    hookItemPickup(engine);
+
+    engine.camera.follow(newPlayer.position);
+    engine.gameState = 'playing';
+    engine.screenHints.show(`进入 ${level.name}`, '#cc8822');
+  };
+
   engine.start();
+}
+
+function createLevel(id: string): Level {
+  switch (id) {
+    case 'level-01': return new Level01();
+    case 'level-02': return new Level02();
+    default: return new Level01();
+  }
 }
 
 async function startNewGame(engine: GameEngine): Promise<void> {
@@ -56,7 +112,6 @@ async function startNewGame(engine: GameEngine): Promise<void> {
   player.inventory.push({ itemId: 'soul-of-lost-undead', quantity: 3 });
   engine.addEntity(player);
 
-  // 玩家受伤效果
   const origPlayerTakeDamage = player.takeDamage.bind(player);
   player.takeDamage = function (amount: number, source?: any) {
     const prevHP = this.hp;
@@ -72,16 +127,20 @@ async function startNewGame(engine: GameEngine): Promise<void> {
     }
   };
 
-  // 敌人效果钩子
   for (const entity of engine.entities) {
-    if (entity instanceof Boss) {
-      hookBossEffects(entity, engine);
-    } else if (entity instanceof Enemy) {
-      hookEnemyEffects(entity, engine);
-    }
+    if (entity instanceof Boss) hookBossEffects(entity, engine);
+    else if (entity instanceof Enemy) hookEnemyEffects(entity, engine);
   }
 
-  // 物品拾取
+  hookItemPickup(engine);
+
+  engine.camera.follow(player.position);
+  engine.gameState = 'playing';
+  engine.screenHints.show('欢迎来到火焰链接之墓穴', '#cc8822');
+  setTimeout(() => engine.screenHints.show('寻找篝火休息，小心前方的敌人', '#888'), 3000);
+}
+
+function hookItemPickup(engine: GameEngine): void {
   const origUpdate = engine['updatePlaying'].bind(engine);
   engine['updatePlaying'] = function (dt: number, pl: any) {
     origUpdate(dt, pl);
@@ -101,13 +160,6 @@ async function startNewGame(engine: GameEngine): Promise<void> {
       }
     }
   };
-
-  engine.camera.follow(player.position);
-  engine.gameState = 'playing';
-
-  // 初始提示
-  engine.screenHints.show('欢迎来到火焰链接之墓穴', '#cc8822');
-  setTimeout(() => engine.screenHints.show('寻找篝火休息，小心前方的敌人', '#888'), 3000);
 }
 
 function hookEnemyEffects(enemy: Enemy, engine: GameEngine): void {

@@ -9,6 +9,7 @@ import { Player } from '../entities/player';
 import { Enemy } from '../entities/enemy';
 import { Bonfire } from '../entities/bonfire';
 import { NPC } from '../entities/npc';
+import { Portal } from '../entities/portal';
 import { HUD } from '../ui/hud';
 import { MainMenu } from '../ui/menu';
 import { DeathScreen } from '../ui/death-screen';
@@ -65,6 +66,7 @@ export class GameEngine {
 
   onStartGame: (() => void) | null = null;
   onContinueGame: (() => void) | null = null;
+  onLevelTransition: ((levelId: string) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -209,6 +211,17 @@ export class GameEngine {
         if (this.input.isKeyPressed('KeyE') && entity.canInteract(player)) {
           this.dialogSystem.startDialog(entity.dialogId);
           this.gameState = 'dialog';
+          break;
+        }
+      }
+    }
+
+    // 传送门互动
+    for (const entity of this.entities) {
+      if (entity instanceof Portal && entity.active && player) {
+        entity.checkPlayerProximity(player);
+        if (this.input.isKeyPressed('KeyE') && entity.canInteract(player)) {
+          this.onLevelTransition?.(entity.targetLevelId);
           break;
         }
       }

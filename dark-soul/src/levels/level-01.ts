@@ -6,6 +6,7 @@ import { Boss } from '../entities/boss';
 import { ItemDrop } from '../entities/item-drop';
 import { Trap } from '../entities/trap';
 import { NPC } from '../entities/npc';
+import { Portal } from '../entities/portal';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -145,5 +146,20 @@ export class Level01 extends Level {
 
     // ── Boss房间物品 ──
     engine.addEntity(new ItemDrop({ x: 36 * 32 + 16, y: 25 * 32 + 16 }, 'estus-flask', 1));
+
+    // ── 传送门（Boss击杀后激活） ──
+    const portal = new Portal(
+      { x: 38 * 32 + 16, y: 25 * 32 + 16 },
+      'level-02',
+      { x: 4 * 32 + 16, y: 4 * 32 + 16 }
+    );
+    // Boss死亡时激活传送门
+    const origBossDie = boss.die.bind(boss);
+    boss.die = function () {
+      origBossDie();
+      portal.activate();
+      engine.screenHints.show('传送门已开启，通往不死聚落', '#ffcc44');
+    };
+    engine.addEntity(portal);
   }
 }

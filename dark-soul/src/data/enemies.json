@@ -12,9 +12,7 @@
     "attackDelay": 400,
     "attackCooldown": 1200,
     "soulsReward": 50,
-    "drops": [
-      { "itemId": "titanite-shard", "chance": 0.3 }
-    ]
+    "drops": [{ "itemId": "titanite-shard", "chance": 0.3 }]
   },
   {
     "id": "skeleton",
@@ -29,9 +27,7 @@
     "attackDelay": 350,
     "attackCooldown": 1000,
     "soulsReward": 40,
-    "drops": [
-      { "itemId": "bone-shard", "chance": 0.4 }
-    ]
+    "drops": [{ "itemId": "bone-shard", "chance": 0.4 }]
   },
   {
     "id": "giant-rat",
@@ -46,9 +42,37 @@
     "attackDelay": 300,
     "attackCooldown": 800,
     "soulsReward": 30,
-    "drops": [
-      { "itemId": "antidote", "chance": 0.5 }
-    ]
+    "drops": [{ "itemId": "antidote", "chance": 0.5 }]
+  },
+  {
+    "id": "hollow",
+    "name": "空心人",
+    "category": "small",
+    "baseHP": 250,
+    "damage": 40,
+    "defense": 12,
+    "speed": 55,
+    "detectionRange": 160,
+    "attackRange": 30,
+    "attackDelay": 450,
+    "attackCooldown": 1100,
+    "soulsReward": 65,
+    "drops": [{ "itemId": "titanite-shard", "chance": 0.4 }]
+  },
+  {
+    "id": "mangrub",
+    "name": "蛆人",
+    "category": "small",
+    "baseHP": 180,
+    "damage": 30,
+    "defense": 6,
+    "speed": 70,
+    "detectionRange": 130,
+    "attackRange": 25,
+    "attackDelay": 300,
+    "attackCooldown": 900,
+    "soulsReward": 45,
+    "drops": [{ "itemId": "green-blossom", "chance": 0.3 }]
   },
   {
     "id": "black-knight",
@@ -64,8 +88,39 @@
     "attackCooldown": 2000,
     "soulsReward": 500,
     "drops": [
-      { "itemId": "titanite-shard", "chance": 0.8 }
+      { "itemId": "titanite-shard", "chance": 0.8 },
+      { "itemId": "black-knight-sword", "chance": 0.05 }
     ]
+  },
+  {
+    "id": "gargoyle",
+    "name": "石像鬼",
+    "category": "elite",
+    "baseHP": 600,
+    "damage": 70,
+    "defense": 35,
+    "speed": 65,
+    "detectionRange": 180,
+    "attackRange": 32,
+    "attackDelay": 400,
+    "attackCooldown": 1500,
+    "soulsReward": 400,
+    "drops": [{ "itemId": "titanite-shard", "chance": 0.6 }]
+  },
+  {
+    "id": "demon",
+    "name": "瘸腿恶魔",
+    "category": "elite",
+    "baseHP": 1200,
+    "damage": 90,
+    "defense": 50,
+    "speed": 35,
+    "detectionRange": 250,
+    "attackRange": 45,
+    "attackDelay": 700,
+    "attackCooldown": 2500,
+    "soulsReward": 800,
+    "drops": [{ "itemId": "titanite-shard", "chance": 1.0 }]
   },
   {
     "id": "ash-judge",
@@ -80,8 +135,21 @@
     "attackDelay": 600,
     "attackCooldown": 1500,
     "soulsReward": 3000,
-    "drops": [
-      { "itemId": "titanite-shard", "chance": 1.0 }
-    ]
+    "drops": [{ "itemId": "titanite-shard", "chance": 1.0 }]
+  },
+  {
+    "id": "crystal-sage",
+    "name": "结晶老者",
+    "category": "boss",
+    "baseHP": 1800,
+    "damage": 75,
+    "defense": 20,
+    "speed": 40,
+    "detectionRange": 350,
+    "attackRange": 120,
+    "attackDelay": 500,
+    "attackCooldown": 1200,
+    "soulsReward": 4000,
+    "drops": [{ "itemId": "sage-soul", "chance": 1.0 }]
   }
 ]
