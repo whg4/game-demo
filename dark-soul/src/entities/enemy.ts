@@ -8,7 +8,7 @@ export class Enemy extends Entity {
 
   // AI
   aiState: AIState = 'patrol';
-  private target: Entity | null = null;
+  protected target: Entity | null = null;
   private patrolPoints: Vector2[];
   private currentPatrolIndex: number = 0;
   private waitTimer: number = 0;
@@ -17,17 +17,17 @@ export class Enemy extends Entity {
 
   // 战斗
   isAttacking: boolean = false;
-  private attackCooldownTimer: number = 0;
+  protected attackCooldownTimer: number = 0;
   private attackTimer: number = 0;
   canBlock: boolean = false;
   isBlocking: boolean = false;
 
   // 配置
   private detectionRange: number;
-  private attackRange: number;
-  private attackCooldown: number;
+  protected attackRange: number;
+  protected attackCooldown: number;
   private attackDelay: number;
-  private moveSpeed: number;
+  protected moveSpeed: number;
 
   // 掉落与奖励
   drops: Array<{ itemId: string; chance: number }>;
@@ -304,7 +304,7 @@ export class Enemy extends Entity {
     // 掉落逻辑由外部系统处理
   }
 
-  private updateFacingFromVector(dir: Vector2): void {
+  protected updateFacingFromVector(dir: Vector2): void {
     const angle = Math.atan2(dir.y, dir.x);
     const deg = ((angle * 180) / Math.PI + 360) % 360;
 

@@ -9,10 +9,17 @@ import { Player } from '../entities/player';
 import { Enemy } from '../entities/enemy';
 import { Bonfire } from '../entities/bonfire';
 import { HUD } from '../ui/hud';
+import { MainMenu } from '../ui/menu';
 import { DeathScreen } from '../ui/death-screen';
+import { InventoryUI } from '../ui/inventory-ui';
+import { BonfireUI } from '../ui/bonfire-ui';
+import { DialogSystem } from '../ui/dialog';
 import { ParticleSystem } from '../effects/particle';
 import { DamageNumberSystem } from '../effects/damage-number';
 import { SaveSystem } from '../systems/save';
+import { Trap } from '../entities/trap';
+import { ItemDrop } from '../entities/item-drop';
+import type { Level } from '../levels/level';
 import type { GameState } from '../types';
 
 export class GameEngine {
@@ -25,10 +32,17 @@ export class GameEngine {
   readonly audio: AudioManager;
 
   readonly hud: HUD;
+  readonly mainMenu: MainMenu;
   readonly deathScreen: DeathScreen;
+  readonly inventoryUI: InventoryUI;
+  readonly bonfireUI: BonfireUI;
+  readonly dialogSystem: DialogSystem;
   readonly particles: ParticleSystem;
   readonly damageNumbers: DamageNumberSystem;
   readonly saveSystem: SaveSystem;
+
+  currentLevel: Level | null = null;
+  traps: Trap[] = [];
 
   gameState: GameState = 'loading';
   entities: Entity[] = [];
@@ -46,6 +60,10 @@ export class GameEngine {
 
   isPaused: boolean = false;
 
+  // 启动关卡回调
+  onStartGame: (() => void) | null = null;
+  onContinueGame: (() => void) | null = null;
+
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.renderer = new Renderer(canvas);
@@ -56,10 +74,22 @@ export class GameEngine {
     this.audio = new AudioManager();
 
     this.hud = new HUD();
+    this.mainMenu = new MainMenu();
     this.deathScreen = new DeathScreen();
+    this.inventoryUI = new InventoryUI();
+    this.bonfireUI = new BonfireUI();
+    this.dialogSystem = new DialogSystem();
     this.particles = new ParticleSystem();
     this.damageNumbers = new DamageNumberSystem();
     this.saveSystem = new SaveSystem();
+
+    // 菜单回调
+    this.mainMenu.onStartGame = () => {
+      this.onStartGame?.();
+    };
+    this.mainMenu.onContinueGame = () => {
+      this.onContinueGame?.();
+    };
   }
 
   async init(): Promise<void> {
@@ -105,6 +135,7 @@ export class GameEngine {
   }
 
   private fixedUpdate(dt: number): void {
+    if (this.gameState !== 'playing') return;
     const activeEntities = this.entities.filter((e) => e.active);
     this.collision.check(activeEntities);
   }
@@ -112,11 +143,43 @@ export class GameEngine {
   private update(dt: number): void {
     const player = this.getPlayer() as Player | null;
 
+    switch (this.gameState) {
+      case 'main-menu':
+        this.mainMenu.update(dt, this.input);
+        break;
+
+      case 'playing':
+        this.updatePlaying(dt, player);
+        break;
+
+      case 'inventory':
+        this.inventoryUI.update(this.input);
+        if (!this.inventoryUI.isActive) this.gameState = 'playing';
+        break;
+
+      case 'bonfire-menu':
+        if (player) this.bonfireUI.update(this.input, player);
+        if (!this.bonfireUI.isActive) this.gameState = 'playing';
+        break;
+
+      case 'dialog':
+        this.dialogSystem.update(dt);
+        if (this.input.isKeyPressed('Space') || this.input.isKeyPressed('Enter')) {
+          this.dialogSystem.advance();
+        }
+        if (!this.dialogSystem.isActive) this.gameState = 'playing';
+        break;
+
+      case 'death':
+        this.deathScreen.update(dt);
+        break;
+    }
+  }
+
+  private updatePlaying(dt: number, player: Player | null): void {
     // 更新实体
     for (const entity of this.entities) {
-      if (entity.active) {
-        entity.update(dt);
-      }
+      if (entity.active) entity.update(dt);
     }
 
     // 篝火接近检测
@@ -126,13 +189,19 @@ export class GameEngine {
       }
     }
 
-    // 篝火互动
-    if (player && this.input.isKeyPressed('KeyE') && this.gameState === 'playing') {
+    // 篝火互动 (E键)
+    if (player && this.input.isKeyPressed('KeyE')) {
       for (const entity of this.entities) {
         if (entity instanceof Bonfire && entity.active) {
           if (entity.distanceTo(player) < entity.interactRange) {
             entity.interact(player, this);
             this.saveSystem.autoSave(this);
+            this.gameState = 'bonfire-menu';
+            this.bonfireUI.open();
+            this.bonfireUI.onRest = () => {
+              entity.rest(player, this);
+              this.saveSystem.autoSave(this);
+            };
             break;
           }
         }
@@ -141,15 +210,29 @@ export class GameEngine {
 
     // 血迹拾取
     if (player && this.input.isKeyPressed('KeyE') && player.bloodstain) {
-      if (this.distance(player.position, player.bloodstain.position) < 40) {
+      if (this.dist(player.position, player.bloodstain.position) < 40) {
         player.collectBloodstain();
         this.particles.emitSoulOrb(player.position);
       }
     }
 
-    // 武器切换
+    // 打开背包 (I键)
+    if (this.input.isKeyPressed('KeyI') && player) {
+      this.gameState = 'inventory';
+      this.inventoryUI.open();
+    }
+
+    // 武器切换 (Tab)
     if (player && this.input.isKeyPressed('Tab')) {
-      // 后续集成装备系统切换
+      // 后续集成
+    }
+
+    // 关卡更新
+    this.currentLevel?.update(dt);
+
+    // 陷阱更新
+    for (const trap of this.traps) {
+      trap.update(dt, this);
     }
 
     this.particles.update(dt);
@@ -163,37 +246,71 @@ export class GameEngine {
       this.hud.update(dt, player, boss);
     }
 
-    this.deathScreen.update(dt);
-
-    if (player && player.isDead() && !this.deathScreen.active && this.gameState === 'playing') {
+    // 玩家死亡检测
+    if (player && player.isDead() && !this.deathScreen.active) {
       this.gameState = 'death';
-      this.deathScreen.trigger(() => {
-        this.handleRespawn();
-      });
+      this.deathScreen.trigger(() => this.handleRespawn());
     }
   }
 
   private render(): void {
     const { ctx } = this.renderer;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
 
     this.renderer.clear('#111');
 
+    switch (this.gameState) {
+      case 'main-menu':
+        this.mainMenu.render(ctx, w, h);
+        break;
+
+      case 'playing':
+      case 'inventory':
+      case 'bonfire-menu':
+      case 'death':
+        this.renderGameplay(ctx, w, h);
+        break;
+    }
+
+    // FPS
+    this.renderer.drawText(`FPS: ${this.fps}`, 10, 10, {
+      font: '14px monospace',
+      color: '#0f0',
+    });
+  }
+
+  private renderGameplay(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    // 关卡瓦片
+    this.currentLevel?.render(ctx, this.camera);
+
+    // 实体
     for (const entity of this.entities) {
       entity.render(ctx, this.camera);
     }
 
+    // 陷阱
+    for (const trap of this.traps) {
+      trap.render(ctx, this.camera);
+    }
+
+    // 光照
+    this.currentLevel?.renderLighting(ctx, this.camera, w, h);
+
+    // 效果
     this.particles.render(ctx, this.camera);
     this.damageNumbers.render(ctx, this.camera);
 
+    // HUD
     const player = this.getPlayer() as Player | null;
-    if (player && this.gameState === 'playing') {
+    if (player) {
       const boss = this.entities.find(
         (e) => e instanceof Enemy && e.active && !e.isDead() && (e as Enemy).enemyData.category === 'boss'
       ) as Enemy | undefined;
       this.hud.render(ctx, player, boss);
 
       // 血迹提示
-      if (player.bloodstain) {
+      if (player.bloodstain && this.gameState === 'playing') {
         const screen = this.camera.worldToScreen(player.bloodstain.position);
         ctx.font = '11px sans-serif';
         ctx.textAlign = 'center';
@@ -203,14 +320,19 @@ export class GameEngine {
       }
     }
 
-    if (this.deathScreen.active) {
-      this.deathScreen.render(ctx, this.canvas.width, this.canvas.height);
+    // UI覆盖
+    if (this.gameState === 'inventory' && player) {
+      this.inventoryUI.render(ctx, w, h, player);
     }
-
-    this.renderer.drawText(`FPS: ${this.fps}`, 10, 10, {
-      font: '14px monospace',
-      color: '#0f0',
-    });
+    if (this.gameState === 'bonfire-menu' && player) {
+      this.bonfireUI.render(ctx, w, h, player);
+    }
+    if (this.deathScreen.active) {
+      this.deathScreen.render(ctx, w, h);
+    }
+    if (this.dialogSystem.isActive) {
+      this.dialogSystem.render(ctx, w, h);
+    }
   }
 
   private handleRespawn(): void {
@@ -222,18 +344,12 @@ export class GameEngine {
       this.particles.clear();
       this.damageNumbers.clear();
 
-      for (const entity of this.entities) {
-        if (entity instanceof Enemy && entity.isDead()) {
-          entity.hp = entity.maxHP;
-          entity.active = true;
-          entity.state = 'idle';
-          entity.aiState = 'patrol';
-        }
-      }
+      // 重置关卡敌人
+      this.currentLevel?.reset();
     }
   }
 
-  private distance(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  private dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
     return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
   }
 
@@ -279,5 +395,9 @@ export class GameEngine {
 
   getDeltaTime(): number {
     return this.deltaTime;
+  }
+
+  setLevel(level: Level): void {
+    this.currentLevel = level;
   }
 }

@@ -1,0 +1,84 @@
+[
+  {
+    "id": "bonfire-keeper",
+    "lines": [
+      {
+        "speaker": "防火女",
+        "text": "不死人啊...你又醒来了。"
+      },
+      {
+        "speaker": "防火女",
+        "text": "篝火的光芒虽然微弱，但足以照亮前行的道路。",
+        "choices": [
+          { "text": "这里是什么地方？", "nextId": "ask-place" },
+          { "text": "我该怎么做？", "nextId": "ask-goal" },
+          { "text": "再见。", "nextId": "farewell" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ask-place",
+    "lines": [
+      {
+        "speaker": "防火女",
+        "text": "这里是火焰链接之墓穴，洛斯里克的最深处。"
+      },
+      {
+        "speaker": "防火女",
+        "text": "许多不死人曾在这里迷失...前方有一位审判者在等待。"
+      },
+      {
+        "speaker": "防火女",
+        "text": "小心行事，不死人。赞美太阳。"
+      }
+    ]
+  },
+  {
+    "id": "ask-goal",
+    "lines": [
+      {
+        "speaker": "防火女",
+        "text": "你需要穿越这座墓穴，击败前方的审判者。"
+      },
+      {
+        "speaker": "防火女",
+        "text": "收集灵魂，在篝火处变强。死亡并不是终结。"
+      },
+      {
+        "speaker": "防火女",
+        "text": "记住：观察敌人的行动，把握攻击的时机。"
+      }
+    ]
+  },
+  {
+    "id": "farewell",
+    "lines": [
+      {
+        "speaker": "防火女",
+        "text": "愿火焰指引你的道路..."
+      }
+    ]
+  },
+  {
+    "id": "tutorial-movement",
+    "lines": [
+      {
+        "speaker": "系统",
+        "text": "使用 WASD 或方向键移动。"
+      },
+      {
+        "speaker": "系统",
+        "text": "按 J 或鼠标左键轻攻击，按 K 或右键重攻击。"
+      },
+      {
+        "speaker": "系统",
+        "text": "按 Space 闪避（有无敌帧），按 Shift 格挡。"
+      },
+      {
+        "speaker": "系统",
+        "text": "注意体力条！所有战斗动作都会消耗体力。"
+      }
+    ]
+  }
+]
