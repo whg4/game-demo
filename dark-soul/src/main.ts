@@ -5,7 +5,7 @@ import { Boss } from './entities/boss';
 import { ItemDrop } from './entities/item-drop';
 import { Level01 } from './levels/level-01';
 import { setWeaponDataCache } from './systems/equipment';
-import { setItemDataCache, InventorySystem } from './systems/inventory';
+import { setItemDataCache, InventorySystem, getItemData } from './systems/inventory';
 import { setDialogDataCache } from './ui/dialog';
 import { vec2Normalize, vec2Sub } from './utils/math';
 
@@ -21,17 +21,11 @@ async function main() {
   const engine = new GameEngine(canvas);
   await engine.init();
 
-  // 加载数据缓存
   setWeaponDataCache(weaponsData as any);
   setItemDataCache(itemsData as any);
   setDialogDataCache(dialogsData as any);
 
-  // 新游戏回调
-  engine.onStartGame = async () => {
-    await startNewGame(engine);
-  };
-
-  // 继续游戏回调
+  engine.onStartGame = async () => { await startNewGame(engine); };
   engine.onContinueGame = async () => {
     const saveData = engine.saveSystem.load(0);
     if (saveData) {
@@ -78,7 +72,7 @@ async function startNewGame(engine: GameEngine): Promise<void> {
     }
   };
 
-  // 对所有敌人挂效果钩子
+  // 敌人效果钩子
   for (const entity of engine.entities) {
     if (entity instanceof Boss) {
       hookBossEffects(entity, engine);
@@ -87,19 +81,19 @@ async function startNewGame(engine: GameEngine): Promise<void> {
     }
   }
 
-  // 物品拾取逻辑
+  // 物品拾取
   const origUpdate = engine['updatePlaying'].bind(engine);
-  engine['updatePlaying'] = function (dt: number, player: any) {
-    origUpdate(dt, player);
-
-    // 检测物品拾取
-    if (player && !player.isDead()) {
+  engine['updatePlaying'] = function (dt: number, pl: any) {
+    origUpdate(dt, pl);
+    if (pl && !pl.isDead()) {
       for (const entity of engine.entities) {
         if (entity instanceof ItemDrop && entity.active) {
-          if (entity.distanceTo(player) < 24) {
-            const added = InventorySystem.addItem(player.inventory, entity.itemId, entity.quantity);
+          if (entity.distanceTo(pl) < 24) {
+            const added = InventorySystem.addItem(pl.inventory, entity.itemId, entity.quantity);
             if (added) {
-              entity.collect(player);
+              const data = getItemData(entity.itemId);
+              engine.screenHints.show(`获得 ${data?.name ?? entity.itemId}${entity.quantity > 1 ? ' ×' + entity.quantity : ''}`, '#dda520');
+              entity.collect(pl);
               engine.particles.emitSoulOrb(entity.position);
             }
           }
@@ -110,6 +104,10 @@ async function startNewGame(engine: GameEngine): Promise<void> {
 
   engine.camera.follow(player.position);
   engine.gameState = 'playing';
+
+  // 初始提示
+  engine.screenHints.show('欢迎来到火焰链接之墓穴', '#cc8822');
+  setTimeout(() => engine.screenHints.show('寻找篝火休息，小心前方的敌人', '#888'), 3000);
 }
 
 function hookEnemyEffects(enemy: Enemy, engine: GameEngine): void {
@@ -130,6 +128,7 @@ function hookEnemyEffects(enemy: Enemy, engine: GameEngine): void {
     if (this.isDead() && source instanceof Player) {
       source.stats.heldSouls += this.soulsReward;
       engine.particles.emitSoulOrb(this.position);
+      engine.screenHints.show(`击败 ${this.enemyData.name}，获得 ${this.soulsReward} 灵魂`, '#cc8822');
     }
   };
 }
@@ -151,6 +150,7 @@ function hookBossEffects(boss: Boss, engine: GameEngine): void {
     if (this.isDead() && source instanceof Player) {
       source.stats.heldSouls += this.soulsReward;
       engine.particles.emitSoulOrb(this.position);
+      engine.screenHints.show(`击败了 Boss: ${this.enemyData.name}！获得 ${this.soulsReward} 灵魂`, '#ffcc44');
     }
   };
 }

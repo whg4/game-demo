@@ -5,6 +5,7 @@ import { Bonfire } from '../entities/bonfire';
 import { Boss } from '../entities/boss';
 import { ItemDrop } from '../entities/item-drop';
 import { Trap } from '../entities/trap';
+import { NPC } from '../entities/npc';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -63,6 +64,15 @@ export class Level01 extends Level {
     const bonfire = new Bonfire({ x: 14 * 32 + 16, y: 6 * 32 + 16 }, 'bonfire-01', '灰烬墓穴篝火');
     bonfire.isActivated = true;
     engine.addEntity(bonfire);
+
+    // ── NPC: 防火女 ──
+    const firekeeper = new NPC(
+      { x: 12 * 32 + 16, y: 6 * 32 + 16 },
+      'firekeeper',
+      '防火女',
+      'bonfire-keeper'
+    );
+    engine.addEntity(firekeeper);
 
     // ── 敌人数据 ──
     const soldier = (enemiesData as any[]).find((e: any) => e.id === 'undead-soldier') as EnemyData;
