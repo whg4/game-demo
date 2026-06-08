@@ -1,6 +1,7 @@
 import { Entity } from './entity';
 import { Enemy } from './enemy';
 import { getWeaponData } from '../systems/equipment';
+import { EquipmentSystem } from '../systems/equipment';
 import type { Vector2, Direction, PlayerStats, EquipmentSlots, InventoryItem } from '../types';
 import type { GameEngine } from '../core/engine';
 import { vec2Normalize, directionToVector, vec2Add } from '../utils/math';
@@ -48,6 +49,9 @@ export class Player extends Entity {
 
   // 血迹
   bloodstain: { position: Vector2; souls: number } | null = null;
+
+  // 武器强化等级 (weaponId → level, 0~10)
+  weaponReinforceLevels: Map<string, number> = new Map();
 
   // 重生点
   respawnPoint: Vector2 = { x: 0, y: 0 };
@@ -412,9 +416,12 @@ export class Player extends Entity {
       if (dist < hitRadius + entity.bounds.width / 2) {
         // 计算伤害
         let damage = this.stats.strength * 3 + 20; // 基础伤害
-        const weapon = this.equipment.weapon1 ? getWeaponData(this.equipment.weapon1) : null;
+        const weaponId = this.equipment.weapon1;
+        const weapon = weaponId ? getWeaponData(weaponId) : null;
         if (weapon) {
-          damage = weapon.damage + this.stats.strength * weapon.scaling.str + this.stats.dexterity * weapon.scaling.dex;
+          const reinforceLevel = this.weaponReinforceLevels.get(weaponId!) ?? 0;
+          const reinforceMultiplier = 1 + reinforceLevel * 0.1; // 每级+10%
+          damage = Math.floor((weapon.damage + this.stats.strength * weapon.scaling.str + this.stats.dexterity * weapon.scaling.dex) * reinforceMultiplier);
         }
         // 重攻击加成
         if (this.attackCombo === 0 && this.lastAttackTime === 0) {
@@ -445,11 +452,15 @@ export class Player extends Entity {
 
     let finalDamage = amount;
 
+    // 防具减伤
+    const totalDefense = EquipmentSystem.getTotalDefense(this);
+    finalDamage = Math.max(1, finalDamage - Math.floor(totalDefense * 0.5));
+
     // 格挡减伤
     if (this.isBlocking && source) {
       const blockAngle = Math.abs(this.angleTo(source));
       // 正面格挡减伤50%
-      finalDamage = Math.floor(amount * 0.5);
+      finalDamage = Math.floor(finalDamage * 0.5);
       this.stamina -= 15;
       if (this.stamina <= 0) {
         this.stamina = 0;

@@ -98,6 +98,7 @@ export interface ArmorData {
   id: string;
   name: string;
   type: ArmorType;
+  slot: 'helmet' | 'chest' | 'gloves' | 'boots';
   defense: number;
   weight: number;
   magicResist: number;
@@ -177,8 +178,9 @@ export interface SaveData {
     inventory: InventoryItem[];
     position: Vector2;
     currentLevel: string;
+    weaponReinforceLevels?: Record<string, number>;
   };
-  bonfires: string[];
+  bonfires: Array<{ id: string; name: string; levelId: string }>;
   defeatedEnemies: string[];
   openedChests: string[];
   unlockedShortcuts: string[];

@@ -1,6 +1,7 @@
 import type { SaveData } from '../types';
 import type { GameEngine } from '../core/engine';
 import { Player } from '../entities/player';
+import { Bonfire } from '../entities/bonfire';
 
 export class SaveSystem {
   private storageKey = 'dark-souls-web-save';
@@ -52,6 +53,19 @@ export class SaveSystem {
     const player = engine.getPlayer() as Player | null;
     if (!player) return null;
 
+    const levelId = engine.currentLevelId;
+
+    // 收集已激活篝火
+    const activatedBonfires = engine.entities
+      .filter((e): e is Bonfire => e instanceof Bonfire && e.isActivated)
+      .map((b) => ({ id: b.bonfireId, name: b.name, levelId }));
+
+    // 收集武器强化等级
+    const reinforceLevels: Record<string, number> = {};
+    player.weaponReinforceLevels.forEach((level, id) => {
+      reinforceLevels[id] = level;
+    });
+
     return {
       version: '1.0.0',
       timestamp: Date.now(),
@@ -60,16 +74,17 @@ export class SaveSystem {
         equipment: { ...player.equipment },
         inventory: player.inventory.map((i) => ({ ...i })),
         position: { ...player.position },
-        currentLevel: 'level-01',
+        currentLevel: levelId,
+        weaponReinforceLevels: reinforceLevels,
       },
-      bonfires: [],
+      bonfires: activatedBonfires,
       defeatedEnemies: engine.entities
         .filter((e) => e.isDead() && e.collisionLayer === 'enemy')
         .map((e) => e.id),
       openedChests: [],
       unlockedShortcuts: [],
       bloodstain: player.bloodstain
-        ? { position: { ...player.bloodstain.position }, souls: player.bloodstain.souls, levelId: 'level-01' }
+        ? { position: { ...player.bloodstain.position }, souls: player.bloodstain.souls, levelId }
         : null,
     };
   }
@@ -98,6 +113,11 @@ export class SaveSystem {
       };
     } else {
       player.bloodstain = null;
+    }
+
+    // 恢复武器强化等级
+    if (data.player.weaponReinforceLevels) {
+      player.weaponReinforceLevels = new Map(Object.entries(data.player.weaponReinforceLevels));
     }
 
     // 重新计算派生属性

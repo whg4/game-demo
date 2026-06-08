@@ -5,13 +5,16 @@ import { Boss } from './entities/boss';
 import { ItemDrop } from './entities/item-drop';
 import { Level01 } from './levels/level-01';
 import { Level02 } from './levels/level-02';
+import { Level03 } from './levels/level-03';
 import { setWeaponDataCache } from './systems/equipment';
+import { setArmorDataCache } from './systems/equipment';
 import { setItemDataCache, InventorySystem, getItemData } from './systems/inventory';
 import { setDialogDataCache } from './ui/dialog';
 import { vec2Normalize, vec2Sub } from './utils/math';
 import type { Level } from './levels/level';
 
 import weaponsData from './data/weapons.json';
+import armorData from './data/armor.json';
 import itemsData from './data/items.json';
 import dialogsData from './data/dialogs.json';
 
@@ -20,10 +23,20 @@ async function main() {
   canvas.width = 1280;
   canvas.height = 720;
 
+  // Canvas 自适应缩放
+  function resizeCanvas() {
+    const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    canvas.style.width = `${Math.floor(1280 * scale)}px`;
+    canvas.style.height = `${Math.floor(720 * scale)}px`;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
   const engine = new GameEngine(canvas);
   await engine.init();
 
   setWeaponDataCache(weaponsData as any);
+  setArmorDataCache(armorData as any);
   setItemDataCache(itemsData as any);
   setDialogDataCache(dialogsData as any);
 
@@ -35,12 +48,32 @@ async function main() {
   engine.onContinueGame = async () => {
     const saveData = engine.saveSystem.load(0);
     if (saveData) {
-      await startNewGame(engine);
-      const player = engine.getPlayer() as Player | null;
-      if (player) {
-        engine.saveSystem.applySaveData(engine, saveData);
-        engine.camera.follow(player.position);
+      // 根据存档加载正确关卡
+      const levelId = saveData.player.currentLevel || 'level-01';
+      engine.entities.length = 0;
+      engine.traps.length = 0;
+
+      const level = createLevel(levelId);
+      await level.load(engine);
+      engine.setLevel(level);
+
+      const player = new Player(level.spawnPoint);
+      player.inventory.push({ itemId: 'estus-flask', quantity: 1 });
+      engine.addEntity(player);
+
+      // 恢复存档数据
+      engine.saveSystem.applySaveData(engine, saveData);
+
+      // 恢复效果钩子
+      for (const entity of engine.entities) {
+        if (entity instanceof Boss) hookBossEffects(entity, engine);
+        else if (entity instanceof Enemy) hookEnemyEffects(entity, engine);
       }
+      hookItemPickup(engine);
+
+      engine.camera.follow(player.position);
+      engine.gameState = 'playing';
+      engine.screenHints.show(`欢迎回来 — ${level.name}`, '#cc8822');
     } else {
       await startNewGame(engine);
     }
@@ -93,6 +126,7 @@ function createLevel(id: string): Level {
   switch (id) {
     case 'level-01': return new Level01();
     case 'level-02': return new Level02();
+    case 'level-03': return new Level03();
     default: return new Level01();
   }
 }

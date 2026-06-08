@@ -15,6 +15,7 @@ import { MainMenu } from '../ui/menu';
 import { DeathScreen } from '../ui/death-screen';
 import { InventoryUI } from '../ui/inventory-ui';
 import { BonfireUI } from '../ui/bonfire-ui';
+import type { TeleportDestination } from '../ui/bonfire-ui';
 import { DialogSystem } from '../ui/dialog';
 import { PauseMenu } from '../ui/pause-menu';
 import { SaveSlotUI } from '../ui/save-slot-ui';
@@ -24,6 +25,7 @@ import { ParticleSystem } from '../effects/particle';
 import { DamageNumberSystem } from '../effects/damage-number';
 import { ScreenEffects } from '../effects/screen-effects';
 import { SaveSystem } from '../systems/save';
+import { EquipmentSystem } from '../systems/equipment';
 import { Trap } from '../entities/trap';
 import { ItemDrop } from '../entities/item-drop';
 import type { Level } from '../levels/level';
@@ -69,6 +71,8 @@ export class GameEngine {
   private fps: number = 0;
   private frameCount: number = 0;
   private fpsTimer: number = 0;
+
+  private currentMusicScene: string = '';
 
   onStartGame: (() => void) | null = null;
   onContinueGame: (() => void) | null = null;
@@ -183,6 +187,9 @@ export class GameEngine {
   private update(dt: number): void {
     const player = this.getPlayer() as Player | null;
 
+    // 背景音乐场景管理
+    this.updateMusic();
+
     switch (this.gameState) {
       case 'main-menu':
         this.mainMenu.update(dt, this.input);
@@ -285,10 +292,19 @@ export class GameEngine {
             this.screenHints.show('篝火已点燃，进度已保存', '#ff8844');
             this.gameState = 'bonfire-menu';
             this.bonfireUI.open();
+
+            // 设置传送目的地列表
+            const bonfireList = this.collectActivatedBonfires();
+            this.bonfireUI.setBonfires(bonfireList);
+
             this.bonfireUI.onRest = () => {
               entity.rest(player, this);
               this.saveSystem.autoSave(this);
               this.screenHints.show('已休息，HP和体力已恢复', '#44cc44');
+            };
+            this.bonfireUI.onTeleport = (dest) => {
+              this.saveSystem.autoSave(this);
+              this.onLevelTransition?.(dest.levelId);
             };
             break;
           }
@@ -314,7 +330,11 @@ export class GameEngine {
 
     // 武器切换
     if (player && this.input.isKeyPressed('Tab')) {
-      // 后续集成
+      if (player.equipment.weapon2) {
+        EquipmentSystem.switchWeaponSlot(player);
+        const weapon = EquipmentSystem.getCurrentWeapon(player);
+        this.screenHints.show(`切换武器: ${weapon?.name ?? '空'}`, '#aabbcc');
+      }
     }
 
     // 关卡更新
@@ -515,7 +535,70 @@ export class GameEngine {
     return this.deltaTime;
   }
 
+  get currentLevelId(): string {
+    return this.currentLevel?.id ?? 'level-01';
+  }
+
+  private collectActivatedBonfires(): TeleportDestination[] {
+    const result: TeleportDestination[] = [];
+    for (const entity of this.entities) {
+      if (entity instanceof Bonfire && entity.isActivated) {
+        result.push({
+          id: entity.bonfireId,
+          name: entity.name,
+          levelId: this.currentLevelId,
+        });
+      }
+    }
+    return result;
+  }
+
+  private updateMusic(): void {
+    let targetScene = '';
+
+    switch (this.gameState) {
+      case 'main-menu':
+      case 'save-select':
+        targetScene = 'menu';
+        break;
+      case 'bonfire-menu':
+        targetScene = 'bonfire';
+        break;
+      case 'death':
+        targetScene = 'death';
+        break;
+      case 'playing':
+      case 'inventory':
+      case 'dialog':
+      case 'paused':
+        // 根据关卡和Boss状态决定音乐
+        if (this.currentLevel) {
+          const hasActiveBoss = this.entities.some(
+            (e) => e instanceof Enemy && e.active && !e.isDead() && (e as Enemy).enemyData.category === 'boss'
+          );
+          if (hasActiveBoss) {
+            targetScene = 'boss';
+          } else {
+            // 检测附近是否有战斗中的敌人
+            const player = this.getPlayer();
+            const inCombat = player && this.entities.some(
+              (e) => e instanceof Enemy && e.active && !e.isDead() &&
+                (e as Enemy).aiState === 'combat' && e.distanceTo(player) < 300
+            );
+            targetScene = inCombat ? 'combat' : this.currentLevel.id;
+          }
+        }
+        break;
+    }
+
+    if (targetScene && targetScene !== this.currentMusicScene) {
+      this.currentMusicScene = targetScene;
+      this.audio.crossfadeMusic(targetScene, 800);
+    }
+  }
+
   setLevel(level: Level): void {
     this.currentLevel = level;
+    this.currentMusicScene = ''; // 重置音乐场景，触发切换
   }
 }

@@ -1,0 +1,134 @@
+[
+  {
+    "id": "leather-helmet",
+    "name": "皮甲头盔",
+    "type": "light",
+    "slot": "helmet",
+    "defense": 8,
+    "weight": 2.0,
+    "magicResist": 2,
+    "fireResist": 3,
+    "description": "轻便的皮革头盔，提供基本防护。"
+  },
+  {
+    "id": "leather-chest",
+    "name": "皮甲胸甲",
+    "type": "light",
+    "slot": "chest",
+    "defense": 15,
+    "weight": 4.0,
+    "magicResist": 4,
+    "fireResist": 5,
+    "description": "轻便的皮革胸甲，不影响灵活度。"
+  },
+  {
+    "id": "leather-gloves",
+    "name": "皮甲手套",
+    "type": "light",
+    "slot": "gloves",
+    "defense": 5,
+    "weight": 1.5,
+    "magicResist": 1,
+    "fireResist": 2,
+    "description": "轻便的皮革手套。"
+  },
+  {
+    "id": "leather-boots",
+    "name": "皮甲靴子",
+    "type": "light",
+    "slot": "boots",
+    "defense": 6,
+    "weight": 2.0,
+    "magicResist": 2,
+    "fireResist": 2,
+    "description": "轻便的皮革靴子，行动自如。"
+  },
+  {
+    "id": "knight-helmet",
+    "name": "骑士头盔",
+    "type": "medium",
+    "slot": "helmet",
+    "defense": 15,
+    "weight": 4.5,
+    "magicResist": 5,
+    "fireResist": 5,
+    "description": "坚固的骑士头盔，提供良好防护。"
+  },
+  {
+    "id": "knight-chest",
+    "name": "骑士铠甲",
+    "type": "medium",
+    "slot": "chest",
+    "defense": 28,
+    "weight": 8.0,
+    "magicResist": 8,
+    "fireResist": 10,
+    "description": "厚重的骑士铠甲，防御力优秀。"
+  },
+  {
+    "id": "knight-gloves",
+    "name": "骑士手套",
+    "type": "medium",
+    "slot": "gloves",
+    "defense": 10,
+    "weight": 3.0,
+    "magicResist": 3,
+    "fireResist": 4,
+    "description": "骑士铠甲配套手套。"
+  },
+  {
+    "id": "knight-boots",
+    "name": "骑士靴子",
+    "type": "medium",
+    "slot": "boots",
+    "defense": 12,
+    "weight": 4.0,
+    "magicResist": 4,
+    "fireResist": 5,
+    "description": "骑士铠甲配套靴子。"
+  },
+  {
+    "id": "black-knight-helmet",
+    "name": "黑骑士头盔",
+    "type": "heavy",
+    "slot": "helmet",
+    "defense": 22,
+    "weight": 6.0,
+    "magicResist": 8,
+    "fireResist": 12,
+    "description": "黑骑士的焦黑头盔，抗火性极强。"
+  },
+  {
+    "id": "black-knight-chest",
+    "name": "黑骑士铠甲",
+    "type": "heavy",
+    "slot": "chest",
+    "defense": 40,
+    "weight": 12.0,
+    "magicResist": 12,
+    "fireResist": 20,
+    "description": "黑骑士的焦黑铠甲，经过火焰淬炼。"
+  },
+  {
+    "id": "black-knight-gloves",
+    "name": "黑骑士手套",
+    "type": "heavy",
+    "slot": "gloves",
+    "defense": 15,
+    "weight": 4.5,
+    "magicResist": 5,
+    "fireResist": 8,
+    "description": "黑骑士铠甲配套手套。"
+  },
+  {
+    "id": "black-knight-boots",
+    "name": "黑骑士靴子",
+    "type": "heavy",
+    "slot": "boots",
+    "defense": 18,
+    "weight": 5.5,
+    "magicResist": 6,
+    "fireResist": 10,
+    "description": "黑骑士铠甲配套靴子。"
+  }
+]

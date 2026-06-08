@@ -1,10 +1,18 @@
 import type { Player } from '../entities/player';
 import type { InputManager } from '../core/input';
+import { EquipmentSystem, getWeaponData } from '../systems/equipment';
+import { InventorySystem } from '../systems/inventory';
+
+export interface TeleportDestination {
+  id: string;
+  name: string;
+  levelId: string;
+}
 
 export class BonfireUI {
   isActive: boolean = false;
   private selectedOption: number = 0;
-  private options = ['休息', '升级', '传送', '离开'];
+  private options = ['休息', '升级', '强化武器', '传送', '离开'];
 
   // 升级子菜单
   private showUpgrade: boolean = false;
@@ -12,17 +20,35 @@ export class BonfireUI {
   private stats = ['生命力', '持久力', '力气', '敏捷', '智力', '信仰'];
   private statKeys = ['vitality', 'endurance', 'strength', 'dexterity', 'intelligence', 'faith'] as const;
 
+  // 传送子菜单
+  private showTeleport: boolean = false;
+  private selectedBonfire: number = 0;
+  private bonfires: TeleportDestination[] = [];
+
+  // 强化子菜单
+  private showReinforce: boolean = false;
+  private selectedReinforceSlot: number = 0; // 0=weapon1, 1=weapon2
+
   onRest: (() => void) | null = null;
+  onTeleport: ((bonfire: TeleportDestination) => void) | null = null;
 
   open(): void {
     this.isActive = true;
     this.selectedOption = 0;
     this.showUpgrade = false;
+    this.showTeleport = false;
+    this.showReinforce = false;
+  }
+
+  setBonfires(bonfires: TeleportDestination[]): void {
+    this.bonfires = bonfires;
   }
 
   close(): void {
     this.isActive = false;
     this.showUpgrade = false;
+    this.showTeleport = false;
+    this.showReinforce = false;
   }
 
   update(input: InputManager, player: Player): void {
@@ -31,6 +57,10 @@ export class BonfireUI {
     if (input.isKeyPressed('Escape')) {
       if (this.showUpgrade) {
         this.showUpgrade = false;
+      } else if (this.showTeleport) {
+        this.showTeleport = false;
+      } else if (this.showReinforce) {
+        this.showReinforce = false;
       } else {
         this.close();
       }
@@ -39,6 +69,16 @@ export class BonfireUI {
 
     if (this.showUpgrade) {
       this.updateUpgrade(input, player);
+      return;
+    }
+
+    if (this.showTeleport) {
+      this.updateTeleport(input);
+      return;
+    }
+
+    if (this.showReinforce) {
+      this.updateReinforce(input, player);
       return;
     }
 
@@ -63,9 +103,17 @@ export class BonfireUI {
         this.showUpgrade = true;
         this.selectedStat = 0;
         break;
-      case 2: // 传送（暂未实现）
+      case 2: // 强化武器
+        this.showReinforce = true;
+        this.selectedReinforceSlot = 0;
         break;
-      case 3: // 离开
+      case 3: // 传送
+        if (this.bonfires.length > 0) {
+          this.showTeleport = true;
+          this.selectedBonfire = 0;
+        }
+        break;
+      case 4: // 离开
         this.close();
         break;
     }
@@ -81,6 +129,45 @@ export class BonfireUI {
     if (input.isKeyPressed('Enter') || input.isKeyPressed('Space')) {
       const key = this.statKeys[this.selectedStat];
       player.levelUp(key as any);
+    }
+  }
+
+  private updateTeleport(input: InputManager): void {
+    if (this.bonfires.length === 0) return;
+
+    if (input.isKeyPressed('ArrowUp') || input.isKeyPressed('KeyW')) {
+      this.selectedBonfire = (this.selectedBonfire - 1 + this.bonfires.length) % this.bonfires.length;
+    }
+    if (input.isKeyPressed('ArrowDown') || input.isKeyPressed('KeyS')) {
+      this.selectedBonfire = (this.selectedBonfire + 1) % this.bonfires.length;
+    }
+    if (input.isKeyPressed('Enter') || input.isKeyPressed('Space')) {
+      const dest = this.bonfires[this.selectedBonfire];
+      if (dest) {
+        this.onTeleport?.(dest);
+        this.close();
+      }
+    }
+  }
+
+  private updateReinforce(input: InputManager, player: Player): void {
+    // 在两个武器槽之间切换
+    if (input.isKeyPressed('ArrowLeft') || input.isKeyPressed('KeyA') ||
+        input.isKeyPressed('ArrowRight') || input.isKeyPressed('KeyD')) {
+      this.selectedReinforceSlot = this.selectedReinforceSlot === 0 ? 1 : 0;
+    }
+    if (input.isKeyPressed('ArrowUp') || input.isKeyPressed('KeyW')) {
+      this.selectedReinforceSlot = 0;
+    }
+    if (input.isKeyPressed('ArrowDown') || input.isKeyPressed('KeyS')) {
+      this.selectedReinforceSlot = 1;
+    }
+    if (input.isKeyPressed('Enter') || input.isKeyPressed('Space')) {
+      const slot = this.selectedReinforceSlot === 0 ? 'weapon1' : 'weapon2';
+      const weaponId = player.equipment[slot];
+      if (weaponId) {
+        EquipmentSystem.reinforceWeapon(player, weaponId);
+      }
     }
   }
 
@@ -119,6 +206,10 @@ export class BonfireUI {
 
     if (this.showUpgrade) {
       this.renderUpgradeMenu(ctx, panelX, panelY + 60, panelW, panelH - 60, player);
+    } else if (this.showReinforce) {
+      this.renderReinforceMenu(ctx, panelX, panelY + 60, panelW, panelH - 60, player);
+    } else if (this.showTeleport) {
+      this.renderTeleportMenu(ctx, panelX, panelY + 60, panelW, panelH - 60);
     } else {
       this.renderMainMenu(ctx, panelX, panelY + 60, panelW, panelH - 60);
     }
@@ -206,5 +297,145 @@ export class BonfireUI {
     ctx.fillStyle = '#555';
     ctx.textAlign = 'center';
     ctx.fillText('↑↓ 选择属性  Enter 升级  Esc 返回', x + w / 2, y + h - 15);
+  }
+
+  private renderTeleportMenu(
+    ctx: CanvasRenderingContext2D,
+    x: number, y: number, w: number, h: number
+  ): void {
+    // 返回提示
+    ctx.font = '12px sans-serif';
+    ctx.fillStyle = '#888';
+    ctx.textAlign = 'left';
+    ctx.fillText('← Esc 返回', x + 20, y + 15);
+
+    // 标题
+    ctx.font = '15px sans-serif';
+    ctx.fillStyle = '#cc8822';
+    ctx.textAlign = 'center';
+    ctx.fillText('选择传送目的地', x + w / 2, y + 40);
+
+    if (this.bonfires.length === 0) {
+      ctx.font = '14px sans-serif';
+      ctx.fillStyle = '#666';
+      ctx.fillText('暂无可用篝火', x + w / 2, y + 80);
+      return;
+    }
+
+    // 篝火列表
+    const listStartY = y + 65;
+    for (let i = 0; i < this.bonfires.length; i++) {
+      const by = listStartY + i * 40;
+      const isSelected = i === this.selectedBonfire;
+      const bonfire = this.bonfires[i];
+
+      if (isSelected) {
+        ctx.fillStyle = 'rgba(200,150,50,0.1)';
+        ctx.fillRect(x + 20, by - 10, w - 40, 32);
+      }
+
+      ctx.font = isSelected ? 'bold 15px sans-serif' : '14px sans-serif';
+      ctx.fillStyle = isSelected ? '#ffcc44' : '#aaa';
+      ctx.textAlign = 'left';
+      ctx.fillText(`🔥 ${bonfire.name}`, x + 30, by + 8);
+    }
+
+    // 提示
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = '#555';
+    ctx.textAlign = 'center';
+    ctx.fillText('↑↓ 选择篝火  Enter 传送  Esc 返回', x + w / 2, y + h - 15);
+  }
+
+  private renderReinforceMenu(
+    ctx: CanvasRenderingContext2D,
+    x: number, y: number, w: number, h: number,
+    player: Player
+  ): void {
+    // 返回提示
+    ctx.font = '12px sans-serif';
+    ctx.fillStyle = '#888';
+    ctx.textAlign = 'left';
+    ctx.fillText('← Esc 返回', x + 20, y + 15);
+
+    // 楔形石碎片数量
+    const shardCount = InventorySystem.getItemCount(player.inventory, 'titanite-shard');
+    ctx.font = '14px sans-serif';
+    ctx.fillStyle = '#dda520';
+    ctx.textAlign = 'right';
+    ctx.fillText(`楔形石碎片: ${shardCount}`, x + w - 20, y + 15);
+
+    // 标题
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#cc8822';
+    ctx.fillText('强化武器', x + w / 2, y + 40);
+
+    // 两个武器槽
+    const slots: Array<{ label: string; key: 'weapon1' | 'weapon2' }> = [
+      { label: '武器1', key: 'weapon1' },
+      { label: '武器2', key: 'weapon2' },
+    ];
+
+    for (let i = 0; i < slots.length; i++) {
+      const sy = y + 70 + i * 100;
+      const isSelected = i === this.selectedReinforceSlot;
+      const weaponId = player.equipment[slots[i].key];
+
+      if (isSelected) {
+        ctx.fillStyle = 'rgba(200,150,50,0.1)';
+        ctx.fillRect(x + 20, sy - 5, w - 40, 85);
+      }
+
+      ctx.font = isSelected ? 'bold 14px sans-serif' : '13px sans-serif';
+      ctx.fillStyle = isSelected ? '#ffcc44' : '#aaa';
+      ctx.textAlign = 'left';
+      ctx.fillText(`[${slots[i].label}]`, x + 30, sy + 15);
+
+      if (!weaponId) {
+        ctx.fillStyle = '#555';
+        ctx.fillText('— 未装备 —', x + 100, sy + 15);
+        continue;
+      }
+
+      const weapon = getWeaponData(weaponId);
+      if (!weapon) continue;
+
+      const level = EquipmentSystem.getWeaponReinforceLevel(player, weaponId);
+      const currentDmg = EquipmentSystem.getWeaponDamageWithReinforce(player, weaponId);
+
+      // 武器名+等级
+      ctx.fillStyle = '#ddd';
+      ctx.fillText(`${weapon.name} +${level}`, x + 100, sy + 15);
+
+      // 当前伤害
+      ctx.fillStyle = '#aaa';
+      ctx.fillText(`伤害: ${currentDmg}`, x + 30, sy + 40);
+
+      if (level < 10) {
+        const cost = EquipmentSystem.getReinforceCost(level);
+        const newDmg = Math.floor(weapon.damage * (1 + (level + 1) * 0.1));
+
+        // 强化后伤害
+        ctx.fillStyle = '#66aa66';
+        ctx.fillText(`→ ${newDmg}`, x + 120, sy + 40);
+
+        // 消耗
+        ctx.textAlign = 'right';
+        ctx.fillStyle = shardCount >= cost ? '#dda520' : '#cc4444';
+        ctx.fillText(`需要: 楔形石碎片 ×${cost}`, x + w - 30, sy + 40);
+      } else {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#cc8822';
+        ctx.fillText('已满级 (+10)', x + w - 30, sy + 40);
+      }
+
+      ctx.textAlign = 'left';
+    }
+
+    // 提示
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = '#555';
+    ctx.textAlign = 'center';
+    ctx.fillText('↑↓ 选择武器  Enter 强化  Esc 返回', x + w / 2, y + h - 15);
   }
 }

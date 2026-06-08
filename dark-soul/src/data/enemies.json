@@ -151,5 +151,41 @@
     "attackCooldown": 1200,
     "soulsReward": 4000,
     "drops": [{ "itemId": "sage-soul", "chance": 1.0 }]
+  },
+  {
+    "id": "cathedral-priest",
+    "name": "教堂祭司",
+    "category": "small",
+    "baseHP": 280,
+    "damage": 45,
+    "defense": 15,
+    "speed": 50,
+    "detectionRange": 170,
+    "attackRange": 35,
+    "attackDelay": 500,
+    "attackCooldown": 1300,
+    "soulsReward": 80,
+    "drops": [
+      { "itemId": "titanite-shard", "chance": 0.5 },
+      { "itemId": "green-blossom", "chance": 0.3 }
+    ]
+  },
+  {
+    "id": "cathedral-guardian",
+    "name": "教堂守卫者",
+    "category": "boss",
+    "baseHP": 3200,
+    "damage": 85,
+    "defense": 35,
+    "speed": 42,
+    "detectionRange": 400,
+    "attackRange": 45,
+    "attackDelay": 600,
+    "attackCooldown": 1600,
+    "soulsReward": 5000,
+    "drops": [
+      { "itemId": "titanite-shard", "chance": 1.0 },
+      { "itemId": "divine-blessing", "chance": 0.5 }
+    ]
   }
 ]
