@@ -205,5 +205,41 @@
       { "itemId": "titanite-shard", "chance": 1.0 },
       { "itemId": "bone-shard", "chance": 1.0 }
     ]
+  },
+  {
+    "id": "lothric-knight",
+    "name": "洛斯里克骑士",
+    "category": "elite",
+    "baseHP": 900,
+    "damage": 85,
+    "defense": 45,
+    "speed": 55,
+    "detectionRange": 200,
+    "attackRange": 36,
+    "attackDelay": 450,
+    "attackCooldown": 1800,
+    "soulsReward": 600,
+    "drops": [
+      { "itemId": "titanite-shard", "chance": 0.9 },
+      { "itemId": "knight-helmet", "chance": 0.08 }
+    ]
+  },
+  {
+    "id": "twin-princes",
+    "name": "双王子",
+    "category": "boss",
+    "baseHP": 4000,
+    "damage": 95,
+    "defense": 40,
+    "speed": 48,
+    "detectionRange": 450,
+    "attackRange": 42,
+    "attackDelay": 500,
+    "attackCooldown": 1500,
+    "soulsReward": 8000,
+    "drops": [
+      { "itemId": "titanite-shard", "chance": 1.0 },
+      { "itemId": "divine-blessing", "chance": 1.0 }
+    ]
   }
 ]

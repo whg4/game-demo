@@ -78,15 +78,15 @@ export class Player extends Entity {
       level: 1,
       souls: 0,
       heldSouls: 0,
-      vitality: 10,
-      endurance: 10,
-      strength: 10,
-      dexterity: 10,
+      vitality: 12,
+      endurance: 12,
+      strength: 12,
+      dexterity: 12,
       intelligence: 10,
       faith: 10,
-      maxHP: 700,
-      maxStamina: 130,
-      maxEquipLoad: 60,
+      maxHP: 760,
+      maxStamina: 140,
+      maxEquipLoad: 64,
     };
 
     this.equipment = {
@@ -595,7 +595,7 @@ export class Player extends Entity {
   // ── 升级 ──
 
   getLevelUpCost(): number {
-    return this.stats.level * 50 + 100;
+    return this.stats.level * 40 + 80;
   }
 
   canLevelUp(): boolean {

@@ -21,7 +21,7 @@ export class StatsSystem {
 
   // 升级消耗
   static getLevelUpCost(currentLevel: number): number {
-    return currentLevel * 50 + 100;
+    return currentLevel * 40 + 80;
   }
 
   // 执行升级

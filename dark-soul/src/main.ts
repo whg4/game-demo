@@ -7,10 +7,12 @@ import { Level01 } from './levels/level-01';
 import { Level02 } from './levels/level-02';
 import { Level03 } from './levels/level-03';
 import { Level04 } from './levels/level-04';
+import { Level05 } from './levels/level-05';
 import { LevelHub } from './levels/level-hub';
 import { setWeaponDataCache } from './systems/equipment';
 import { setArmorDataCache } from './systems/equipment';
 import { setItemDataCache, InventorySystem, getItemData } from './systems/inventory';
+import { createDefaultQuests } from './systems/quest';
 import { setDialogDataCache } from './ui/dialog';
 import { vec2Normalize, vec2Sub } from './utils/math';
 import type { Level } from './levels/level';
@@ -45,6 +47,18 @@ async function main() {
   // 用户首次交互后恢复音频上下文
   canvas.addEventListener('click', () => engine.audio.resume(), { once: true });
   canvas.addEventListener('keydown', () => engine.audio.resume(), { once: true });
+
+  // 初始化任务系统
+  for (const quest of createDefaultQuests()) {
+    engine.questSystem.addQuest(quest);
+  }
+  engine.questSystem.onQuestComplete = (quest) => {
+    engine.screenHints.show(`任务完成: ${quest.name}`, '#ffcc44');
+    if (quest.rewards.souls) {
+      const player = engine.getPlayer() as Player | null;
+      if (player) player.stats.heldSouls += quest.rewards.souls;
+    }
+  };
 
   engine.onStartGame = async () => { await startNewGame(engine); };
   engine.onContinueGame = async () => {
@@ -130,6 +144,7 @@ function createLevel(id: string): Level {
     case 'level-02': return new Level02();
     case 'level-03': return new Level03();
     case 'level-04': return new Level04();
+    case 'level-05': return new Level05();
     case 'level-hub': return new LevelHub();
     default: return new Level01();
   }
@@ -237,6 +252,7 @@ function hookEnemyEffects(enemy: Enemy, engine: GameEngine): void {
       source.stats.heldSouls += this.soulsReward;
       engine.particles.emitSoulOrb(this.position);
       engine.screenHints.show(`击败 ${this.enemyData.name}，获得 ${this.soulsReward} 灵魂`, '#cc8822');
+      engine.questSystem.reportKill(this.enemyData.id);
       const drops = this.rollDrops();
       for (const drop of drops) {
         const itemDrop = new ItemDrop(
@@ -280,6 +296,7 @@ function hookBossEffects(boss: Boss, engine: GameEngine): void {
       engine.particles.emitSoulOrb(this.position);
       engine.audio.playSFX('levelup');
       engine.screenHints.show(`击败了 Boss: ${this.enemyData.name}！获得 ${this.soulsReward} 灵魂`, '#ffcc44');
+      engine.questSystem.reportKill(this.enemyData.id);
     }
   };
 }

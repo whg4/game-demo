@@ -91,6 +91,7 @@ export class AudioManager {
       case 'level-02': return this.genSettlementMusic(sr);
       case 'level-03': return this.genTombMusic(sr); // 教堂复用墓穴氛围
       case 'level-04': return this.genTombMusic(sr); // 墓地复用墓穴氛围
+      case 'level-05': return this.genSettlementMusic(sr); // 城堡用聚落氛围
       case 'level-hub': return this.genBonfireMusic(sr); // Hub用篝火音乐
       case 'combat': return this.genCombatMusic(sr);
       case 'boss': return this.genBossMusic(sr);

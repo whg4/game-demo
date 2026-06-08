@@ -26,6 +26,7 @@ import { DamageNumberSystem } from '../effects/damage-number';
 import { ScreenEffects } from '../effects/screen-effects';
 import { SaveSystem } from '../systems/save';
 import { EquipmentSystem } from '../systems/equipment';
+import { QuestSystem } from '../systems/quest';
 import { Trap } from '../entities/trap';
 import { ItemDrop } from '../entities/item-drop';
 import type { Level } from '../levels/level';
@@ -54,6 +55,7 @@ export class GameEngine {
   readonly damageNumbers: DamageNumberSystem;
   readonly screenEffects: ScreenEffects;
   readonly saveSystem: SaveSystem;
+  readonly questSystem: QuestSystem;
 
   currentLevel: Level | null = null;
   traps: Trap[] = [];
@@ -95,6 +97,7 @@ export class GameEngine {
     this.dialogSystem = new DialogSystem();
     this.pauseMenu = new PauseMenu();
     this.saveSystem = new SaveSystem();
+    this.questSystem = new QuestSystem();
     this.saveSlotUI = new SaveSlotUI(this.saveSystem);
     this.minimap = new Minimap();
     this.screenHints = new ScreenHintSystem();
