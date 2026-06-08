@@ -5,12 +5,22 @@ import { vec2Distance, vec2Normalize, vec2Sub } from '../utils/math';
 
 let nextEntityId = 0;
 
+/**
+ * 游戏实体基类 - 所有游戏对象（玩家、敌人、NPC、物品等）的抽象基类。
+ * 提供位置、碰撞、动画、生命值等基础功能。
+ */
 export abstract class Entity {
+  /** 唯一标识符 */
   id: string;
+  /** 世界坐标位置 */
   position: Vector2;
+  /** 速度向量 */
   velocity: Vector2 = { x: 0, y: 0 };
+  /** 当前朝向（8方向） */
   facing: Direction = 'down';
+  /** 当前状态 */
   state: EntityState = 'idle';
+  /** 是否激活（false 时不更新不渲染） */
   active: boolean = true;
 
   // 碰撞体
@@ -100,6 +110,11 @@ export abstract class Entity {
     this.position.y += normalized.y * speed * dt;
   }
 
+  /**
+   * 对目标造成伤害
+   * @param amount - 伤害值
+   * @param source - 伤害来源实体
+   */
   takeDamage(amount: number, _source?: Entity): void {
     if (this.isInvincible) return;
     const finalDamage = Math.max(1, amount);
@@ -109,10 +124,12 @@ export abstract class Entity {
     }
   }
 
+  /** 恢复生命值 */
   heal(amount: number): void {
     this.hp = Math.min(this.maxHP, this.hp + amount);
   }
 
+  /** 实体死亡处理 */
   die(): void {
     this.active = false;
     this.state = 'dead';

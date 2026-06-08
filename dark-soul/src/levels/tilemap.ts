@@ -29,6 +29,10 @@ export class Tilemap {
   height: number;
   columns: number;
 
+  // 预渲染缓存
+  private cachedCanvas: OffscreenCanvas | null = null;
+  private cacheDirty: boolean = true;
+
   constructor(
     width: number,
     height: number,
@@ -87,8 +91,49 @@ export class Tilemap {
   render(ctx: CanvasRenderingContext2D, camera: Camera): void {
     for (const layer of this.layers) {
       if (!layer.visible) continue;
-      this.renderLayer(ctx, camera, layer);
+
+      // 使用预渲染缓存（仅对无精灵图的地面层生效）
+      if (!this.tilesetImage && !layer.collision) {
+        if (this.cacheDirty || !this.cachedCanvas) {
+          this.buildCache(layer);
+          this.cacheDirty = false;
+        }
+        // 从缓存中裁剪可见区域
+        const sx = Math.max(0, Math.floor(camera.position.x));
+        const sy = Math.max(0, Math.floor(camera.position.y));
+        const sw = Math.min(this.width - sx, camera.viewportWidth + this.tileWidth);
+        const sh = Math.min(this.height - sy, camera.viewportHeight + this.tileHeight);
+        ctx.drawImage(
+          this.cachedCanvas!,
+          sx, sy, sw, sh,
+          sx - camera.position.x, sy - camera.position.y, sw, sh
+        );
+      } else {
+        this.renderLayer(ctx, camera, layer);
+      }
     }
+  }
+
+  /** 预渲染整个瓦片层到 OffscreenCanvas */
+  private buildCache(layer: TileLayer): void {
+    const canvas = new OffscreenCanvas(this.width, this.height);
+    const ctx = canvas.getContext('2d')!;
+
+    for (let row = 0; row < layer.height; row++) {
+      for (let col = 0; col < layer.width; col++) {
+        const tileId = layer.data[row * layer.width + col];
+        if (tileId < 0) continue;
+
+        ctx.fillStyle = this.getTileColor(tileId);
+        ctx.fillRect(
+          col * this.tileWidth,
+          row * this.tileHeight,
+          this.tileWidth,
+          this.tileHeight
+        );
+      }
+    }
+    this.cachedCanvas = canvas;
   }
 
   private renderLayer(ctx: CanvasRenderingContext2D, camera: Camera, layer: TileLayer): void {

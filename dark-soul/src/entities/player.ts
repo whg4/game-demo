@@ -7,9 +7,16 @@ import type { GameEngine } from '../core/engine';
 import { vec2Normalize, directionToVector, vec2Add } from '../utils/math';
 import { clamp } from '../utils/math';
 
+/**
+ * 玩家实体 - 包含完整的战斗系统、体力系统、装备系统。
+ * 支持轻攻击连击、重攻击、闪避（i帧）、格挡（弹反窗口）。
+ */
 export class Player extends Entity {
+  /** 玩家RPG属性 */
   stats: PlayerStats;
+  /** 装备槽位 */
   equipment: EquipmentSlots;
+  /** 背包物品列表 */
   inventory: InventoryItem[] = [];
 
   // 体力
@@ -275,6 +282,10 @@ export class Player extends Entity {
 
   // ── 轻攻击 ──
 
+  /**
+   * 轻攻击 - 3段连击，每段消耗10体力
+   * 连击窗口500ms内再次攻击进入下一段
+   */
   lightAttack(): void {
     if (this.stamina < 10 || this.isAttacking || this.isDodging) return;
 
@@ -298,6 +309,10 @@ export class Player extends Entity {
 
   // ── 重攻击 ──
 
+  /**
+   * 重攻击 - 单次高伤害，消耗25体力
+   * 伤害倍率1.8x，持续时间1.5x
+   */
   heavyAttack(): void {
     if (this.stamina < 25 || this.isAttacking || this.isDodging) return;
 
@@ -314,6 +329,10 @@ export class Player extends Entity {
 
   // ── 闪避 ──
 
+  /**
+   * 闪避 - 消耗20体力，获得300ms无敌帧
+   * 装备重量影响闪避类型：轻/中/慢/无法闪避
+   */
   dodge(): void {
     if (this.stamina < 20 || this.isDodging) return;
 
@@ -548,6 +567,9 @@ export class Player extends Entity {
 
   // ── 死亡 ──
 
+  /**
+   * 玩家死亡 - 丢弃灵魂到血迹，恢复不死形态
+   */
   die(): void {
     // 丢弃灵魂到血迹
     if (this.stats.heldSouls > 0) {
@@ -570,6 +592,9 @@ export class Player extends Entity {
 
   // ── 重生 ──
 
+  /**
+   * 重生 - 恢复满HP/体力，传送到重生点，清除所有战斗状态
+   */
   respawn(): void {
     this.hp = this.maxHP;
     this.stamina = this.stats.maxStamina;
@@ -602,6 +627,11 @@ export class Player extends Entity {
     return this.stats.heldSouls >= this.getLevelUpCost();
   }
 
+  /**
+   * 升级 - 消耗灵魂提升指定属性
+   * @param stat - 要提升的属性名
+   * @returns 是否升级成功
+   */
   levelUp(stat: keyof PlayerStats): boolean {
     if (!this.canLevelUp()) return false;
     if (!['vitality', 'endurance', 'strength', 'dexterity', 'intelligence', 'faith'].includes(stat as string)) {

@@ -32,8 +32,16 @@ import { ItemDrop } from '../entities/item-drop';
 import type { Level } from '../levels/level';
 import type { GameState } from '../types';
 
+/**
+ * 游戏引擎核心 - 管理游戏循环、状态机、实体、UI和系统。
+ * 使用固定时间步长（60Hz）的物理更新 + 可变帧率的渲染。
+ *
+ * 状态机：main-menu → save-select → playing ⇄ paused/inventory/bonfire-menu/dialog/death
+ */
 export class GameEngine {
+  /** HTML Canvas 元素 */
   readonly canvas: HTMLCanvasElement;
+  /** 渲染器 */
   readonly renderer: Renderer;
   readonly input: InputManager;
   readonly camera: Camera;
@@ -496,6 +504,7 @@ export class GameEngine {
 
   // ── 实体管理 ──
 
+  /** 添加实体到世界（延迟到帧末生效） */
   addEntity(entity: Entity): void {
     entity.engine = this;
     this.entitiesToAdd.push(entity);
@@ -522,6 +531,7 @@ export class GameEngine {
     return this.entities.filter((e): e is T => e instanceof type && e.active);
   }
 
+  /** 获取玩家实体 */
   getPlayer(): Entity | null {
     return this.entities.find((e) => e.collisionLayer === 'player') ?? null;
   }
@@ -600,6 +610,10 @@ export class GameEngine {
     }
   }
 
+  /**
+   * 设置当前关卡并重置音乐场景
+   * @param level - 关卡实例
+   */
   setLevel(level: Level): void {
     this.currentLevel = level;
     this.currentMusicScene = ''; // 重置音乐场景，触发切换
