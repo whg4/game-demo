@@ -40,8 +40,7 @@ export class Player extends Entity {
   // 无敌
   iFrameDuration: number = 300;
 
-  // 攻击命中标记（每段攻击只命中一次）
-  private attackHit: boolean = false;
+  // 攻击命中标记（每段攻击每个敌人只命中一次）
   private attackHitEntities: Set<string> = new Set();
 
   // 移动速度
@@ -256,7 +255,6 @@ export class Player extends Entity {
 
     this.isAttacking = true;
     this.attackHitboxActive = true;
-    this.attackHit = false;
     this.attackHitEntities.clear();
     this.attackTimer = this.attackDuration;
     this.state = 'attacking';
@@ -272,7 +270,6 @@ export class Player extends Entity {
 
     this.isAttacking = true;
     this.attackHitboxActive = true;
-    this.attackHit = false;
     this.attackHitEntities.clear();
     this.attackTimer = this.attackDuration * 1.5;
     this.attackCombo = -1; // 标记为重攻击
@@ -384,7 +381,6 @@ export class Player extends Entity {
     if (this.attackTimer <= 0) {
       this.isAttacking = false;
       this.attackHitboxActive = false;
-      this.attackHit = false;
       this.attackHitEntities.clear();
       if (this.state === 'attacking') this.state = 'idle';
     }
@@ -393,7 +389,7 @@ export class Player extends Entity {
   // ── 攻击命中检测 ──
 
   private checkAttackHit(): void {
-    if (!this.attackHitboxActive || this.attackHit) return;
+    if (!this.attackHitboxActive) return;
     if (!this.engine) return;
 
     const attackRange = 32;
@@ -431,7 +427,6 @@ export class Player extends Entity {
 
         entity.takeDamage(damage, this);
         this.attackHitEntities.add(entity.id);
-        this.attackHit = true;
       }
     }
   }
