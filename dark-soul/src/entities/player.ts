@@ -1,4 +1,6 @@
 import { Entity } from './entity';
+import { Enemy } from './enemy';
+import { getWeaponData } from '../systems/equipment';
 import type { Vector2, Direction, PlayerStats, EquipmentSlots, InventoryItem } from '../types';
 import type { GameEngine } from '../core/engine';
 import { vec2Normalize, directionToVector, vec2Add } from '../utils/math';
@@ -37,6 +39,10 @@ export class Player extends Entity {
 
   // 无敌
   iFrameDuration: number = 300;
+
+  // 攻击命中标记（每段攻击只命中一次）
+  private attackHit: boolean = false;
+  private attackHitEntities: Set<string> = new Set();
 
   // 移动速度
   moveSpeed: number = 150;
@@ -95,6 +101,7 @@ export class Player extends Entity {
     this.updateStamina(deltaTime);
     this.updateDodge(deltaTime);
     this.updateAttack(deltaTime);
+    this.checkAttackHit();
     this.handleMovement(deltaTime);
     this.handleCombat();
   }
@@ -249,6 +256,8 @@ export class Player extends Entity {
 
     this.isAttacking = true;
     this.attackHitboxActive = true;
+    this.attackHit = false;
+    this.attackHitEntities.clear();
     this.attackTimer = this.attackDuration;
     this.state = 'attacking';
   }
@@ -263,8 +272,10 @@ export class Player extends Entity {
 
     this.isAttacking = true;
     this.attackHitboxActive = true;
+    this.attackHit = false;
+    this.attackHitEntities.clear();
     this.attackTimer = this.attackDuration * 1.5;
-    this.attackCombo = 0;
+    this.attackCombo = -1; // 标记为重攻击
     this.state = 'attacking';
   }
 
@@ -286,8 +297,14 @@ export class Player extends Entity {
 
   // ── 格挡 ──
 
+  private blockStartTime: number = 0;
+  private parryWindow: number = 200; // 完美弹反窗口(ms)
+
   startBlock(): void {
     if (this.isAttacking || this.isDodging) return;
+    if (!this.isBlocking) {
+      this.blockStartTime = Date.now();
+    }
     this.isBlocking = true;
     this.state = 'blocking';
   }
@@ -297,6 +314,12 @@ export class Player extends Entity {
     if (this.state === 'blocking') {
       this.state = 'idle';
     }
+  }
+
+  // 完美弹反判定
+  isParryWindow(): boolean {
+    if (!this.isBlocking) return false;
+    return Date.now() - this.blockStartTime < this.parryWindow;
   }
 
   // ── 体力系统 ──
@@ -361,8 +384,63 @@ export class Player extends Entity {
     if (this.attackTimer <= 0) {
       this.isAttacking = false;
       this.attackHitboxActive = false;
+      this.attackHit = false;
+      this.attackHitEntities.clear();
       if (this.state === 'attacking') this.state = 'idle';
     }
+  }
+
+  // ── 攻击命中检测 ──
+
+  private checkAttackHit(): void {
+    if (!this.attackHitboxActive || this.attackHit) return;
+    if (!this.engine) return;
+
+    const attackRange = 32;
+    const dir = directionToVector(this.facing);
+    const hitCenter = {
+      x: this.position.x + dir.x * attackRange,
+      y: this.position.y + dir.y * attackRange,
+    };
+    const hitRadius = 18;
+
+    for (const entity of this.engine.entities) {
+      if (!(entity instanceof Enemy)) continue;
+      if (!entity.active || entity.isDead()) continue;
+      if (this.attackHitEntities.has(entity.id)) continue;
+
+      const dx = entity.position.x - hitCenter.x;
+      const dy = entity.position.y - hitCenter.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      if (dist < hitRadius + entity.bounds.width / 2) {
+        // 计算伤害
+        let damage = this.stats.strength * 3 + 20; // 基础伤害
+        const weapon = this.equipment.weapon1 ? getWeaponData(this.equipment.weapon1) : null;
+        if (weapon) {
+          damage = weapon.damage + this.stats.strength * weapon.scaling.str + this.stats.dexterity * weapon.scaling.dex;
+        }
+        // 重攻击加成
+        if (this.attackCombo === 0 && this.lastAttackTime === 0) {
+          damage = Math.floor(damage * 1.8);
+        }
+        // 背后攻击加成
+        if (this.isBackAttack(entity)) {
+          damage = Math.floor(damage * 1.5);
+        }
+
+        entity.takeDamage(damage, this);
+        this.attackHitEntities.add(entity.id);
+        this.attackHit = true;
+      }
+    }
+  }
+
+  private isBackAttack(target: Entity): boolean {
+    const dirToTarget = this.directionTo(target);
+    const targetDir = directionToVector(target.facing);
+    const dot = dirToTarget.x * targetDir.x + dirToTarget.y * targetDir.y;
+    return dot > 0.5;
   }
 
   // ── 受伤 ──

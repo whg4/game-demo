@@ -21,6 +21,7 @@ export class MainMenu {
 
   onStartGame: (() => void) | null = null;
   onContinueGame: (() => void) | null = null;
+  onOpenSaveSlots: ((mode: 'save' | 'load') => void) | null = null;
 
   update(deltaTime: number, input: InputManager): void {
     this.titleTimer += deltaTime;
@@ -153,7 +154,7 @@ export class MainMenu {
         this.onStartGame?.();
         break;
       case 1: // 继续
-        this.onContinueGame?.();
+        this.onOpenSaveSlots?.('load');
         break;
       case 2: // 设置
         this.menuState = 'settings';

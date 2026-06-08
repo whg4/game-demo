@@ -1,4 +1,5 @@
 import { Entity } from './entity';
+import { Player } from './player';
 import type { EnemyData, AIState, Vector2 } from '../types';
 import { vec2Normalize, vec2Sub } from '../utils/math';
 import { chance } from '../utils/random';
@@ -32,6 +33,10 @@ export class Enemy extends Entity {
   // 掉落与奖励
   drops: Array<{ itemId: string; chance: number }>;
   soulsReward: number;
+
+  // 接触伤害
+  private contactDamageTimer: number = 0;
+  private contactDamageCooldown: number = 1000;
 
   constructor(position: Vector2, data: EnemyData, patrolPoints?: Vector2[]) {
     super(position);
@@ -247,13 +252,54 @@ export class Enemy extends Entity {
     this.attackCooldownTimer = this.attackCooldown;
     this.state = 'attacking';
 
+    const damage = this.enemyData.damage;
+
     setTimeout(() => {
-      if (this.target && !this.target.isDead() && this.distanceTo(this.target) <= this.attackRange * 1.2) {
-        this.target.takeDamage(this.enemyData.damage, this);
+      if (!this.target || this.target.isDead()) {
+        this.isAttacking = false;
+        if (this.state === 'attacking') this.state = 'idle';
+        return;
+      }
+
+      if (this.distanceTo(this.target) <= this.attackRange * 1.2) {
+        // 弹反判定
+        if (this.target instanceof Player && this.target.isParryWindow()) {
+          // 被弹反！攻击者进入硬直
+          this.isAttacking = false;
+          this.state = 'hurt';
+          this.attackCooldownTimer = 2000; // 额外硬直
+          return;
+        }
+
+        this.target.takeDamage(damage, this);
       }
       this.isAttacking = false;
       if (this.state === 'attacking') this.state = 'idle';
     }, this.attackDelay);
+  }
+
+  // 接触伤害
+  checkContactDamage(player: Player, deltaTime: number): void {
+    if (this.isDead() || !this.active) return;
+    if (this.contactDamageTimer > 0) {
+      this.contactDamageTimer -= deltaTime;
+      return;
+    }
+    if (this.distanceTo(player) < 20) {
+      player.takeDamage(Math.floor(this.enemyData.damage * 0.3), this);
+      this.contactDamageTimer = this.contactDamageCooldown;
+    }
+  }
+
+  // 掉落物品
+  rollDrops(): Array<{ itemId: string; quantity: number }> {
+    const result: Array<{ itemId: string; quantity: number }> = [];
+    for (const drop of this.drops) {
+      if (Math.random() < drop.chance) {
+        result.push({ itemId: drop.itemId, quantity: 1 });
+      }
+    }
+    return result;
   }
 
   performBlock(): void {

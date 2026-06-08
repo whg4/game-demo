@@ -181,6 +181,16 @@ function hookEnemyEffects(enemy: Enemy, engine: GameEngine): void {
       source.stats.heldSouls += this.soulsReward;
       engine.particles.emitSoulOrb(this.position);
       engine.screenHints.show(`击败 ${this.enemyData.name}，获得 ${this.soulsReward} 灵魂`, '#cc8822');
+      // 掉落物品
+      const drops = this.rollDrops();
+      for (const drop of drops) {
+        const itemDrop = new ItemDrop(
+          { x: this.position.x + (Math.random() - 0.5) * 20, y: this.position.y + (Math.random() - 0.5) * 20 },
+          drop.itemId,
+          drop.quantity
+        );
+        engine.addEntity(itemDrop);
+      }
     }
   };
 }

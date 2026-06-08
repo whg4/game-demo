@@ -17,6 +17,8 @@ import { InventoryUI } from '../ui/inventory-ui';
 import { BonfireUI } from '../ui/bonfire-ui';
 import { DialogSystem } from '../ui/dialog';
 import { PauseMenu } from '../ui/pause-menu';
+import { SaveSlotUI } from '../ui/save-slot-ui';
+import { Minimap } from '../ui/minimap';
 import { ScreenHintSystem } from '../ui/screen-hints';
 import { ParticleSystem } from '../effects/particle';
 import { DamageNumberSystem } from '../effects/damage-number';
@@ -42,6 +44,8 @@ export class GameEngine {
   readonly bonfireUI: BonfireUI;
   readonly dialogSystem: DialogSystem;
   readonly pauseMenu: PauseMenu;
+  readonly saveSlotUI: SaveSlotUI;
+  readonly minimap: Minimap;
   readonly screenHints: ScreenHintSystem;
   readonly particles: ParticleSystem;
   readonly damageNumbers: DamageNumberSystem;
@@ -84,13 +88,34 @@ export class GameEngine {
     this.bonfireUI = new BonfireUI();
     this.dialogSystem = new DialogSystem();
     this.pauseMenu = new PauseMenu();
+    this.saveSystem = new SaveSystem();
+    this.saveSlotUI = new SaveSlotUI(this.saveSystem);
+    this.minimap = new Minimap();
     this.screenHints = new ScreenHintSystem();
     this.particles = new ParticleSystem();
     this.damageNumbers = new DamageNumberSystem();
-    this.saveSystem = new SaveSystem();
 
     this.mainMenu.onStartGame = () => this.onStartGame?.();
     this.mainMenu.onContinueGame = () => this.onContinueGame?.();
+    this.mainMenu.onOpenSaveSlots = (mode) => {
+      this.saveSlotUI.open(mode);
+      this.gameState = 'save-select';
+    };
+
+    this.saveSlotUI.onSelect = (slot) => {
+      this.saveSlotUI.close();
+      if (this.saveSlotUI['mode'] === 'load') {
+        const data = this.saveSystem.load(slot);
+        if (data) {
+          this.onContinueGame?.();
+        } else {
+          this.onStartGame?.();
+        }
+      }
+    };
+    this.saveSlotUI.onCancel = () => {
+      this.gameState = 'main-menu';
+    };
 
     this.pauseMenu.onResume = () => {
       this.pauseMenu.close();
@@ -160,6 +185,10 @@ export class GameEngine {
         this.mainMenu.update(dt, this.input);
         break;
 
+      case 'save-select':
+        this.saveSlotUI.update(this.input);
+        break;
+
       case 'playing':
         // ESC暂停
         if (this.input.isKeyPressed('Escape')) {
@@ -202,6 +231,15 @@ export class GameEngine {
   private updatePlaying(dt: number, player: Player | null): void {
     for (const entity of this.entities) {
       if (entity.active) entity.update(dt);
+    }
+
+    // 敌人接触伤害
+    if (player) {
+      for (const entity of this.entities) {
+        if (entity instanceof Enemy && entity.active && !entity.isDead()) {
+          entity.checkContactDamage(player, dt);
+        }
+      }
     }
 
     // NPC接近检测与互动
@@ -314,6 +352,11 @@ export class GameEngine {
         this.mainMenu.render(ctx, w, h);
         break;
 
+      case 'save-select':
+        this.mainMenu.render(ctx, w, h);
+        this.saveSlotUI.render(ctx, w, h);
+        break;
+
       case 'playing':
       case 'inventory':
       case 'bonfire-menu':
@@ -374,6 +417,11 @@ export class GameEngine {
     // 屏幕提示
     if (this.gameState === 'playing') {
       this.screenHints.render(ctx, w);
+    }
+
+    // 小地图
+    if (this.gameState === 'playing' || this.gameState === 'inventory' || this.gameState === 'dialog') {
+      this.minimap.render(ctx, w, this.currentLevel?.tilemap ?? null, this.entities, player);
     }
 
     // UI覆盖

@@ -53,6 +53,7 @@ export type CollisionLayer =
 // ── 游戏状态 ──
 export type GameState =
   | 'main-menu'
+  | 'save-select'
   | 'playing'
   | 'paused'
   | 'inventory'
