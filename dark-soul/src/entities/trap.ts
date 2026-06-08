@@ -66,6 +66,7 @@ export class Trap {
       if (!this.isActive) {
         this.isActive = true;
         this.activeTimer = this.activeDuration;
+        engine.audio.playSFX('trap');
 
         if (this.config.type === 'arrow') {
           // 发射箭矢

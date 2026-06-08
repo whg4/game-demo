@@ -27,6 +27,10 @@ async function main() {
   setItemDataCache(itemsData as any);
   setDialogDataCache(dialogsData as any);
 
+  // 用户首次交互后恢复音频上下文
+  canvas.addEventListener('click', () => engine.audio.resume(), { once: true });
+  canvas.addEventListener('keydown', () => engine.audio.resume(), { once: true });
+
   engine.onStartGame = async () => { await startNewGame(engine); };
   engine.onContinueGame = async () => {
     const saveData = engine.saveSystem.load(0);
@@ -47,7 +51,6 @@ async function main() {
     const player = engine.getPlayer() as Player | null;
     if (!player) return;
 
-    // 保存玩家状态
     const playerState = {
       stats: { ...player.stats },
       equipment: { ...player.equipment },
@@ -56,7 +59,6 @@ async function main() {
       stamina: player.stamina,
     };
 
-    // 加载新关卡
     engine.entities.length = 0;
     engine.traps.length = 0;
 
@@ -64,7 +66,6 @@ async function main() {
     await level.load(engine);
     engine.setLevel(level);
 
-    // 恢复玩家
     const newPlayer = new Player(level.spawnPoint);
     Object.assign(newPlayer.stats, playerState.stats);
     Object.assign(newPlayer.equipment, playerState.equipment);
@@ -74,13 +75,10 @@ async function main() {
     newPlayer.stamina = playerState.stamina;
     engine.addEntity(newPlayer);
 
-    // 重新挂钩子
     for (const entity of engine.entities) {
       if (entity instanceof Boss) hookBossEffects(entity, engine);
       else if (entity instanceof Enemy) hookEnemyEffects(entity, engine);
     }
-
-    // 物品拾取钩子
     hookItemPickup(engine);
 
     engine.camera.follow(newPlayer.position);
@@ -112,12 +110,14 @@ async function startNewGame(engine: GameEngine): Promise<void> {
   player.inventory.push({ itemId: 'soul-of-lost-undead', quantity: 3 });
   engine.addEntity(player);
 
+  // 玩家受伤效果 + 音效
   const origPlayerTakeDamage = player.takeDamage.bind(player);
   player.takeDamage = function (amount: number, source?: any) {
     const prevHP = this.hp;
     origPlayerTakeDamage(amount, source);
     const actualDamage = prevHP - this.hp;
     if (actualDamage > 0) {
+      engine.audio.playSFX('hurt');
       engine.damageNumbers.spawn(this.position, actualDamage, 'player');
       engine.particles.emitBlood(
         this.position,
@@ -127,11 +127,27 @@ async function startNewGame(engine: GameEngine): Promise<void> {
     }
   };
 
+  // 玩家攻击音效
+  const origLightAttack = player.lightAttack.bind(player);
+  player.lightAttack = function () {
+    origLightAttack();
+    if (this.isAttacking) engine.audio.playSFX('swing-light');
+  };
+  const origHeavyAttack = player.heavyAttack.bind(player);
+  player.heavyAttack = function () {
+    origHeavyAttack();
+    if (this.isAttacking) engine.audio.playSFX('swing-heavy');
+  };
+  const origDodge = player.dodge.bind(player);
+  player.dodge = function () {
+    origDodge();
+    if (this.isDodging) engine.audio.playSFX('dodge');
+  };
+
   for (const entity of engine.entities) {
     if (entity instanceof Boss) hookBossEffects(entity, engine);
     else if (entity instanceof Enemy) hookEnemyEffects(entity, engine);
   }
-
   hookItemPickup(engine);
 
   engine.camera.follow(player.position);
@@ -151,6 +167,7 @@ function hookItemPickup(engine: GameEngine): void {
             const added = InventorySystem.addItem(pl.inventory, entity.itemId, entity.quantity);
             if (added) {
               const data = getItemData(entity.itemId);
+              engine.audio.playSFX('pickup');
               engine.screenHints.show(`获得 ${data?.name ?? entity.itemId}${entity.quantity > 1 ? ' ×' + entity.quantity : ''}`, '#dda520');
               entity.collect(pl);
               engine.particles.emitSoulOrb(entity.position);
@@ -170,6 +187,7 @@ function hookEnemyEffects(enemy: Enemy, engine: GameEngine): void {
     const actualDamage = prevHP - this.hp;
     if (actualDamage > 0) {
       const isCrit = actualDamage > 60;
+      engine.audio.playSFX(isCrit ? 'hit-critical' : 'hit');
       engine.damageNumbers.spawn(this.position, actualDamage, isCrit ? 'critical' : 'normal');
       engine.particles.emitBlood(
         this.position,
@@ -181,7 +199,6 @@ function hookEnemyEffects(enemy: Enemy, engine: GameEngine): void {
       source.stats.heldSouls += this.soulsReward;
       engine.particles.emitSoulOrb(this.position);
       engine.screenHints.show(`击败 ${this.enemyData.name}，获得 ${this.soulsReward} 灵魂`, '#cc8822');
-      // 掉落物品
       const drops = this.rollDrops();
       for (const drop of drops) {
         const itemDrop = new ItemDrop(
@@ -196,12 +213,23 @@ function hookEnemyEffects(enemy: Enemy, engine: GameEngine): void {
 }
 
 function hookBossEffects(boss: Boss, engine: GameEngine): void {
+  // 阶段转换音效 + 屏幕闪光
+  const origStartPhase = (boss as any).startPhaseTransition.bind(boss);
+  (boss as any).startPhaseTransition = function (newPhase: any) {
+    origStartPhase(newPhase);
+    engine.audio.playSFX('boss-phase');
+    engine.camera.shake(10, 500);
+    engine.screenEffects.flashScreen('rgb(255,80,0)', 600);
+    engine.screenHints.show(`${boss.enemyData.name} 进入第${newPhase}阶段！`, '#ff4444');
+  };
+
   const origTakeDamage = boss.takeDamage.bind(boss);
   boss.takeDamage = function (amount: number, source?: any) {
     const prevHP = this.hp;
     origTakeDamage(amount, source);
     const actualDamage = prevHP - this.hp;
     if (actualDamage > 0) {
+      engine.audio.playSFX('hit-critical');
       engine.damageNumbers.spawn(this.position, actualDamage, 'critical');
       engine.particles.emitBlood(
         this.position,
@@ -212,6 +240,7 @@ function hookBossEffects(boss: Boss, engine: GameEngine): void {
     if (this.isDead() && source instanceof Player) {
       source.stats.heldSouls += this.soulsReward;
       engine.particles.emitSoulOrb(this.position);
+      engine.audio.playSFX('levelup');
       engine.screenHints.show(`击败了 Boss: ${this.enemyData.name}！获得 ${this.soulsReward} 灵魂`, '#ffcc44');
     }
   };

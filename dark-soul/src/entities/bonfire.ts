@@ -133,7 +133,7 @@ export class Bonfire extends Entity {
       }
     }
 
-    // 自动存档（后续集成）
+    engine.audio.playSFX('bonfire');
     engine.particles.emitHealEffect(player.position);
   }
 

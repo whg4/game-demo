@@ -22,6 +22,7 @@ import { Minimap } from '../ui/minimap';
 import { ScreenHintSystem } from '../ui/screen-hints';
 import { ParticleSystem } from '../effects/particle';
 import { DamageNumberSystem } from '../effects/damage-number';
+import { ScreenEffects } from '../effects/screen-effects';
 import { SaveSystem } from '../systems/save';
 import { Trap } from '../entities/trap';
 import { ItemDrop } from '../entities/item-drop';
@@ -49,6 +50,7 @@ export class GameEngine {
   readonly screenHints: ScreenHintSystem;
   readonly particles: ParticleSystem;
   readonly damageNumbers: DamageNumberSystem;
+  readonly screenEffects: ScreenEffects;
   readonly saveSystem: SaveSystem;
 
   currentLevel: Level | null = null;
@@ -94,6 +96,7 @@ export class GameEngine {
     this.screenHints = new ScreenHintSystem();
     this.particles = new ParticleSystem();
     this.damageNumbers = new DamageNumberSystem();
+    this.screenEffects = new ScreenEffects();
 
     this.mainMenu.onStartGame = () => this.onStartGame?.();
     this.mainMenu.onContinueGame = () => this.onContinueGame?.();
@@ -324,6 +327,7 @@ export class GameEngine {
 
     this.particles.update(dt);
     this.damageNumbers.update(dt);
+    this.screenEffects.update(dt);
     this.camera.update(dt);
 
     if (player) {
@@ -397,6 +401,15 @@ export class GameEngine {
 
     // HUD
     const player = this.getPlayer() as Player | null;
+
+    // 低HP警告
+    if (player && player.hp < player.maxHP * 0.25) {
+      this.screenEffects.setLowHPWarning(true);
+    } else {
+      this.screenEffects.setLowHPWarning(false);
+    }
+    this.screenEffects.render(ctx, w, h);
+
     if (player && this.gameState !== 'paused') {
       const boss = this.entities.find(
         (e) => e instanceof Enemy && e.active && !e.isDead() && (e as Enemy).enemyData.category === 'boss'

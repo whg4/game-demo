@@ -1,12 +1,14 @@
 {
-  "name": "dark-soul",
+  "name": "dark-soul-web",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
+  "description": "Dark Souls Web - 2D action RPG inspired by Dark Souls",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "vite build && npx gh-pages -d dist"
   },
   "devDependencies": {
     "typescript": "~6.0.2",
