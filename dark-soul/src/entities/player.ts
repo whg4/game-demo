@@ -50,6 +50,16 @@ export class Player extends Entity {
   // 血迹
   bloodstain: { position: Vector2; souls: number } | null = null;
 
+  // 人性系统
+  humanity: number = 0;
+  isHuman: boolean = false; // 人形态
+
+  // 中毒系统
+  isPoisoned: boolean = false;
+  poisonTimer: number = 0;
+  private poisonDamageRate: number = 5; // 每秒掉血
+  private poisonTickTimer: number = 0;
+
   // 武器强化等级 (weaponId → level, 0~10)
   weaponReinforceLevels: Map<string, number> = new Map();
 
@@ -102,6 +112,7 @@ export class Player extends Entity {
     if (this.isDead()) return;
 
     this.updateStamina(deltaTime);
+    this.updatePoison(deltaTime);
     this.updateDodge(deltaTime);
     this.updateAttack(deltaTime);
     this.checkAttackHit();
@@ -163,6 +174,27 @@ export class Player extends Entity {
         );
         ctx.stroke();
       }
+    }
+
+    // 人形态光环
+    if (this.isHuman) {
+      const glowRadius = 20 + Math.sin(Date.now() / 300) * 3;
+      const glow = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, glowRadius);
+      glow.addColorStop(0, 'rgba(255,220,100,0.25)');
+      glow.addColorStop(0.7, 'rgba(255,180,50,0.1)');
+      glow.addColorStop(1, 'transparent');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(screen.x, screen.y, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 中毒视觉效果
+    if (this.isPoisoned && Math.floor(Date.now() / 500) % 2 === 0) {
+      ctx.fillStyle = 'rgba(0,180,0,0.15)';
+      ctx.beginPath();
+      ctx.arc(screen.x, screen.y, 16, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.globalAlpha = 1;
@@ -360,6 +392,34 @@ export class Player extends Entity {
     );
   }
 
+  // ── 中毒更新 ──
+
+  private updatePoison(deltaTime: number): void {
+    if (!this.isPoisoned) return;
+
+    this.poisonTimer -= deltaTime;
+    this.poisonTickTimer -= deltaTime;
+
+    // 每0.5秒掉一次血
+    if (this.poisonTickTimer <= 0) {
+      this.poisonTickTimer = 500;
+      this.hp = Math.max(1, this.hp - this.poisonDamageRate); // 中毒不会致死，最低保留1HP
+    }
+
+    // 中毒持续30秒
+    if (this.poisonTimer <= 0) {
+      this.isPoisoned = false;
+      this.poisonTimer = 0;
+    }
+  }
+
+  /** 使玩家中毒 */
+  applyPoison(duration: number = 30000): void {
+    this.isPoisoned = true;
+    this.poisonTimer = duration;
+    this.poisonTickTimer = 500;
+  }
+
   // ── 闪避更新 ──
 
   private updateDodge(deltaTime: number): void {
@@ -497,6 +557,11 @@ export class Player extends Entity {
       };
       this.stats.heldSouls = 0;
     }
+
+    // 死亡后恢复为不死形态
+    this.isHuman = false;
+    this.isPoisoned = false;
+    this.poisonTimer = 0;
 
     this.state = 'dead';
     this.active = false;

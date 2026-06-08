@@ -6,6 +6,8 @@ import { ItemDrop } from './entities/item-drop';
 import { Level01 } from './levels/level-01';
 import { Level02 } from './levels/level-02';
 import { Level03 } from './levels/level-03';
+import { Level04 } from './levels/level-04';
+import { LevelHub } from './levels/level-hub';
 import { setWeaponDataCache } from './systems/equipment';
 import { setArmorDataCache } from './systems/equipment';
 import { setItemDataCache, InventorySystem, getItemData } from './systems/inventory';
@@ -127,6 +129,8 @@ function createLevel(id: string): Level {
     case 'level-01': return new Level01();
     case 'level-02': return new Level02();
     case 'level-03': return new Level03();
+    case 'level-04': return new Level04();
+    case 'level-hub': return new LevelHub();
     default: return new Level01();
   }
 }

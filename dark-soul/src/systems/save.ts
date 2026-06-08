@@ -76,6 +76,8 @@ export class SaveSystem {
         position: { ...player.position },
         currentLevel: levelId,
         weaponReinforceLevels: reinforceLevels,
+        humanity: player.humanity,
+        isHuman: player.isHuman,
       },
       bonfires: activatedBonfires,
       defeatedEnemies: engine.entities
@@ -118,6 +120,14 @@ export class SaveSystem {
     // 恢复武器强化等级
     if (data.player.weaponReinforceLevels) {
       player.weaponReinforceLevels = new Map(Object.entries(data.player.weaponReinforceLevels));
+    }
+
+    // 恢复人性状态
+    if (data.player.humanity !== undefined) {
+      player.humanity = data.player.humanity;
+    }
+    if (data.player.isHuman !== undefined) {
+      player.isHuman = data.player.isHuman;
     }
 
     // 重新计算派生属性

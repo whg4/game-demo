@@ -187,5 +187,23 @@
       { "itemId": "titanite-shard", "chance": 1.0 },
       { "itemId": "divine-blessing", "chance": 0.5 }
     ]
+  },
+  {
+    "id": "skeleton-lord",
+    "name": "骷髅王",
+    "category": "boss",
+    "baseHP": 2800,
+    "damage": 70,
+    "defense": 30,
+    "speed": 50,
+    "detectionRange": 350,
+    "attackRange": 38,
+    "attackDelay": 500,
+    "attackCooldown": 1400,
+    "soulsReward": 4500,
+    "drops": [
+      { "itemId": "titanite-shard", "chance": 1.0 },
+      { "itemId": "bone-shard", "chance": 1.0 }
+    ]
   }
 ]

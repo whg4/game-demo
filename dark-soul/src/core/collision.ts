@@ -13,23 +13,66 @@ const COLLISION_MATRIX: Record<CollisionLayer, CollisionLayer[]> = {
   trigger: ['player'],
 };
 
+// 空间分区网格大小
+const CELL_SIZE = 128;
+
 export class CollisionSystem {
+  // 空间分区网格
+  private grid: Map<string, Entity[]> = new Map();
+
   check(entities: Entity[]): void {
-    for (let i = 0; i < entities.length; i++) {
-      for (let j = i + 1; j < entities.length; j++) {
-        const a = entities[i];
-        const b = entities[j];
+    // 构建空间分区网格
+    this.grid.clear();
+    for (const entity of entities) {
+      if (!entity.active) continue;
+      const cx = Math.floor(entity.position.x / CELL_SIZE);
+      const cy = Math.floor(entity.position.y / CELL_SIZE);
+      const key = `${cx},${cy}`;
+      let cell = this.grid.get(key);
+      if (!cell) {
+        cell = [];
+        this.grid.set(key, cell);
+      }
+      cell.push(entity);
+    }
 
-        if (!a.active || !b.active) continue;
-        if (!this.shouldCheck(a.collisionLayer, b.collisionLayer)) continue;
+    // 已检测过的实体对（避免重复）
+    const checked = new Set<string>();
 
-        const boundsA = a.getWorldBounds();
-        const boundsB = b.getWorldBounds();
+    // 遍历每个格子，只检测相邻格子的碰撞
+    for (const [key, cell] of this.grid) {
+      const [cx, cy] = key.split(',').map(Number);
 
-        if (rectOverlaps(boundsA, boundsB)) {
-          a.onCollision?.(b);
-          b.onCollision?.(a);
-          this.resolveCollision(a, b);
+      // 检测当前格子和8个相邻格子
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const neighborKey = `${cx + dx},${cy + dy}`;
+          const neighbor = this.grid.get(neighborKey);
+          if (!neighbor) continue;
+
+          // 当前格子 vs 邻居格子
+          for (const a of cell) {
+            for (const b of neighbor) {
+              if (a === b) continue;
+              if (!a.active || !b.active) continue;
+
+              // 生成唯一的实体对ID
+              const pairId = a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`;
+              if (checked.has(pairId)) continue;
+              checked.add(pairId);
+
+              if (!this.shouldCheck(a.collisionLayer, b.collisionLayer)) continue;
+
+              const boundsA = a.getWorldBounds();
+              const boundsB = b.getWorldBounds();
+
+              if (rectOverlaps(boundsA, boundsB)) {
+                a.onCollision?.(b);
+                b.onCollision?.(a);
+                this.resolveCollision(a, b);
+              }
+            }
+          }
         }
       }
     }

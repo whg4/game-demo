@@ -179,6 +179,8 @@ export interface SaveData {
     position: Vector2;
     currentLevel: string;
     weaponReinforceLevels?: Record<string, number>;
+    humanity?: number;
+    isHuman?: boolean;
   };
   bonfires: Array<{ id: string; name: string; levelId: string }>;
   defeatedEnemies: string[];

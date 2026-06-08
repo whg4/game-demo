@@ -67,10 +67,12 @@ export class InventorySystem {
         player.stats.heldSouls += data.effect.value;
         break;
       case 'gain-humanity':
-        // 人性系统（后续实现）
+        player.humanity += data.effect.value;
+        player.isHuman = true;
         break;
       case 'cure-poison':
-        // 中毒系统（后续实现）
+        player.isPoisoned = false;
+        player.poisonTimer = 0;
         break;
     }
 
