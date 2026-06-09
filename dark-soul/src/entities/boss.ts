@@ -79,6 +79,9 @@ export class Boss extends Enemy {
   update(deltaTime: number): void {
     if (this.isDead()) return;
 
+    // 必须调用父类 update 以递减无敌计时器
+    super.update(deltaTime);
+
     if (this.isTransitioning) {
       this.updateTransition(deltaTime);
       return;
