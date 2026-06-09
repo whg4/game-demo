@@ -2,6 +2,7 @@ import { GameEngine } from './core/engine';
 import { Player } from './entities/player';
 import { Enemy } from './entities/enemy';
 import { Boss } from './entities/boss';
+import { Bonfire } from './entities/bonfire';
 import { ItemDrop } from './entities/item-drop';
 import { Level01 } from './levels/level-01';
 import { Level02 } from './levels/level-02';
@@ -9,8 +10,8 @@ import { Level03 } from './levels/level-03';
 import { Level04 } from './levels/level-04';
 import { Level05 } from './levels/level-05';
 import { LevelHub } from './levels/level-hub';
-import { setWeaponDataCache } from './systems/equipment';
-import { setArmorDataCache } from './systems/equipment';
+import { setWeaponDataCache, getWeaponData, EquipmentSystem } from './systems/equipment';
+import { setArmorDataCache, getArmorData } from './systems/equipment';
 import { setItemDataCache, InventorySystem, getItemData } from './systems/inventory';
 import { createDefaultQuests } from './systems/quest';
 import { setDialogDataCache } from './ui/dialog';
@@ -80,6 +81,30 @@ async function main() {
       // 恢复存档数据
       engine.saveSystem.applySaveData(engine, saveData);
 
+      // 注册当前关卡篝火到全局表
+      for (const entity of engine.entities) {
+        if (entity instanceof Bonfire && entity.isActivated) {
+          engine.globalBonfires.set(entity.bonfireId, {
+            id: entity.bonfireId,
+            name: entity.name,
+            levelId: levelId,
+            position: { x: entity.position.x, y: entity.position.y },
+          });
+        }
+      }
+
+      // 恢复存档中已激活的篝火到全局表
+      for (const savedBonfire of saveData.bonfires) {
+        if (!engine.globalBonfires.has(savedBonfire.id)) {
+          engine.globalBonfires.set(savedBonfire.id, {
+            id: savedBonfire.id,
+            name: savedBonfire.name,
+            levelId: savedBonfire.levelId,
+            position: savedBonfire.position ?? { x: 0, y: 0 },
+          });
+        }
+      }
+
       // 恢复效果钩子
       for (const entity of engine.entities) {
         if (entity instanceof Boss) hookBossEffects(entity, engine);
@@ -96,7 +121,7 @@ async function main() {
   };
 
   // 关卡传送
-  engine.onLevelTransition = async (levelId: string) => {
+  engine.onLevelTransition = async (levelId: string, spawnPosition?: { x: number; y: number }) => {
     const player = engine.getPlayer() as Player | null;
     if (!player) return;
 
@@ -106,6 +131,10 @@ async function main() {
       inventory: player.inventory.map((i) => ({ ...i })),
       hp: player.hp,
       stamina: player.stamina,
+      weaponReinforceLevels: new Map(player.weaponReinforceLevels),
+      humanity: player.humanity,
+      isHuman: player.isHuman,
+      bloodstain: player.bloodstain ? { ...player.bloodstain } : null,
     };
 
     engine.entities.length = 0;
@@ -115,13 +144,31 @@ async function main() {
     await level.load(engine);
     engine.setLevel(level);
 
-    const newPlayer = new Player(level.spawnPoint);
+    // 注册新关卡的篝火到全局表
+    for (const entity of engine.entities) {
+      if (entity instanceof Bonfire && entity.isActivated) {
+        engine.globalBonfires.set(entity.bonfireId, {
+          id: entity.bonfireId,
+          name: entity.name,
+          levelId: levelId,
+          position: { x: entity.position.x, y: entity.position.y },
+        });
+      }
+    }
+
+    // 使用指定位置或关卡默认出生点
+    const spawnPos = spawnPosition ?? level.spawnPoint;
+    const newPlayer = new Player(spawnPos);
     Object.assign(newPlayer.stats, playerState.stats);
     Object.assign(newPlayer.equipment, playerState.equipment);
     newPlayer.inventory = playerState.inventory;
     newPlayer.hp = playerState.hp;
     newPlayer.maxHP = playerState.stats.maxHP;
     newPlayer.stamina = playerState.stamina;
+    newPlayer.weaponReinforceLevels = playerState.weaponReinforceLevels;
+    newPlayer.humanity = playerState.humanity;
+    newPlayer.isHuman = playerState.isHuman;
+    newPlayer.bloodstain = playerState.bloodstain;
     engine.addEntity(newPlayer);
 
     for (const entity of engine.entities) {
@@ -162,6 +209,18 @@ async function startNewGame(engine: GameEngine): Promise<void> {
   player.inventory.push({ itemId: 'estus-flask', quantity: 1 });
   player.inventory.push({ itemId: 'soul-of-lost-undead', quantity: 3 });
   engine.addEntity(player);
+
+  // 注册初始篝火到全局表
+  for (const entity of engine.entities) {
+    if (entity instanceof Bonfire && entity.isActivated) {
+      engine.globalBonfires.set(entity.bonfireId, {
+        id: entity.bonfireId,
+        name: entity.name,
+        levelId: 'level-01',
+        position: { x: entity.position.x, y: entity.position.y },
+      });
+    }
+  }
 
   // 玩家受伤效果 + 音效
   const origPlayerTakeDamage = player.takeDamage.bind(player);
@@ -217,6 +276,42 @@ function hookItemPickup(engine: GameEngine): void {
       for (const entity of engine.entities) {
         if (entity instanceof ItemDrop && entity.active) {
           if (entity.distanceTo(pl) < 24) {
+            // 先检查是否是武器
+            const weaponData = getWeaponData(entity.itemId);
+            if (weaponData) {
+              // 优先装备到武器2，武器2非空则装备到武器1
+              let equipped = false;
+              if (!pl.equipment.weapon2) {
+                pl.equipment.weapon2 = entity.itemId;
+                equipped = true;
+              } else {
+                equipped = EquipmentSystem.equipWeapon(pl, entity.itemId, 'weapon1');
+              }
+              if (equipped) {
+                engine.audio.playSFX('pickup');
+                engine.screenHints.show(`获得并装备 ${weaponData.name}`, '#dda520');
+                entity.collect(pl);
+                engine.particles.emitSoulOrb(entity.position);
+              }
+              continue;
+            }
+
+            // 检查是否是防具
+            const armorData = getArmorData(entity.itemId);
+            if (armorData) {
+              const equipped = EquipmentSystem.equipArmor(pl, entity.itemId);
+              if (equipped) {
+                engine.audio.playSFX('pickup');
+                engine.screenHints.show(`获得并装备 ${armorData.name}`, '#dda520');
+                entity.collect(pl);
+                engine.particles.emitSoulOrb(entity.position);
+              } else {
+                engine.screenHints.show(`${armorData.name} 重量超限，无法装备`, '#cc4444');
+              }
+              continue;
+            }
+
+            // 普通物品
             const added = InventorySystem.addItem(pl.inventory, entity.itemId, entity.quantity);
             if (added) {
               const data = getItemData(entity.itemId);

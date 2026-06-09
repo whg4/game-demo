@@ -6,6 +6,7 @@ import { NPC } from '../entities/npc';
 import { Boss } from '../entities/boss';
 import { ItemDrop } from '../entities/item-drop';
 import { Trap } from '../entities/trap';
+import { Portal } from '../entities/portal';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -193,5 +194,19 @@ export class Level02 extends Level {
       ]
     );
     engine.addEntity(boss);
+
+    // ── 传送门（Boss击杀后激活） ──
+    const portal = new Portal(
+      { x: 48 * 32 + 16, y: 30 * 32 + 16 },
+      'level-03',
+      { x: 5 * 32 + 16, y: 5 * 32 + 16 }
+    );
+    const origBossDie = boss.die.bind(boss);
+    boss.die = function () {
+      origBossDie();
+      portal.activate();
+      engine.screenHints.show('传送门已开启，通往幽邃教堂', '#ffcc44');
+    };
+    engine.addEntity(portal);
   }
 }

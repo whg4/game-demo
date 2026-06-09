@@ -207,14 +207,14 @@ export class Level03 extends Level {
     // ── 传送门（Boss击杀后激活） ──
     const portal = new Portal(
       { x: 52 * 32 + 16, y: 36 * 32 + 16 },
-      'level-02', // 返回不死聚落（或指向level-04）
+      'level-04',
       { x: 4 * 32 + 16, y: 4 * 32 + 16 }
     );
     const origBossDie = boss.die.bind(boss);
     boss.die = function () {
       origBossDie();
       portal.activate();
-      engine.screenHints.show('传送门已开启', '#ffcc44');
+      engine.screenHints.show('传送门已开启，通往卡萨斯地下墓地', '#ffcc44');
     };
     engine.addEntity(portal);
   }

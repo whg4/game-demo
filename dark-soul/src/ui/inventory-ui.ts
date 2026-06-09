@@ -1,7 +1,25 @@
 import type { Player } from '../entities/player';
 import type { InputManager } from '../core/input';
+import type { InventoryItem, EquipmentSlots } from '../types';
 import { getItemData } from '../systems/inventory';
-import { getWeaponData } from '../systems/equipment';
+import { getWeaponData, getArmorData, EquipmentSystem } from '../systems/equipment';
+
+// ── 统一显示项类型 ──
+
+interface DisplayItem {
+  id: string;
+  name: string;
+  type: string;
+  description: string;
+  source: 'inventory' | 'equipment';
+  quantity: number;
+  equipmentSlot?: keyof EquipmentSlots;
+  effect?: { type: string; value: number };
+  defense?: number;
+  weight?: number;
+  damage?: number;
+  scaling?: { str: number; dex: number; int: number; fth: number };
+}
 
 export class InventoryUI {
   isActive: boolean = false;
@@ -11,9 +29,17 @@ export class InventoryUI {
   private scrollOffset: number = 0;
 
   private selectedAction: number = 0;
-  private actions = ['使用', '丢弃'];
+  private actions: string[] = [];
 
   private viewMode: 'list' | 'detail' = 'list';
+  private cachedDisplayItems: DisplayItem[] = [];
+
+  // 回调
+  onItemUsed: ((itemId: string) => void) | null = null;
+  onItemDiscarded: ((itemId: string) => void) | null = null;
+  onWeaponEquipped: ((weaponId: string, slot: 'weapon1' | 'weapon2') => void) | null = null;
+  onArmorEquipped: ((armorId: string) => void) | null = null;
+  onUnequipped: ((slot: keyof EquipmentSlots) => void) | null = null;
 
   open(): void {
     this.isActive = true;
@@ -26,7 +52,7 @@ export class InventoryUI {
     this.isActive = false;
   }
 
-  update(input: InputManager): void {
+  update(input: InputManager, player: Player): void {
     if (!this.isActive) return;
 
     if (this.viewMode === 'list') {
@@ -37,20 +63,28 @@ export class InventoryUI {
       if (input.isKeyPressed('ArrowLeft') || input.isKeyPressed('KeyA')) {
         this.selectedCategory = (this.selectedCategory - 1 + this.categories.length) % this.categories.length;
         this.selectedIndex = 0;
+        this.scrollOffset = 0;
       }
       if (input.isKeyPressed('ArrowRight') || input.isKeyPressed('KeyD')) {
         this.selectedCategory = (this.selectedCategory + 1) % this.categories.length;
         this.selectedIndex = 0;
+        this.scrollOffset = 0;
       }
       if (input.isKeyPressed('ArrowUp') || input.isKeyPressed('KeyW')) {
         this.selectedIndex = Math.max(0, this.selectedIndex - 1);
+        this.updateScroll();
       }
       if (input.isKeyPressed('ArrowDown') || input.isKeyPressed('KeyS')) {
         this.selectedIndex++;
+        this.updateScroll();
       }
       if (input.isKeyPressed('Enter') || input.isKeyPressed('Space')) {
-        this.viewMode = 'detail';
-        this.selectedAction = 0;
+        const items = this.getDisplayItems(player);
+        if (items.length > 0 && this.selectedIndex < items.length) {
+          this.viewMode = 'detail';
+          this.selectedAction = 0;
+          this.actions = this.getActionsForItem(items[this.selectedIndex]);
+        }
       }
     } else if (this.viewMode === 'detail') {
       if (input.isKeyPressed('Escape')) {
@@ -63,11 +97,177 @@ export class InventoryUI {
       if (input.isKeyPressed('ArrowDown') || input.isKeyPressed('KeyS')) {
         this.selectedAction = (this.selectedAction + 1) % this.actions.length;
       }
+      if (input.isKeyPressed('Enter') || input.isKeyPressed('Space')) {
+        this.executeAction(player);
+      }
     }
   }
 
+  private updateScroll(): void {
+    const maxVisible = 14;
+    if (this.selectedIndex >= this.scrollOffset + maxVisible) {
+      this.scrollOffset = this.selectedIndex - maxVisible + 1;
+    }
+    if (this.selectedIndex < this.scrollOffset) {
+      this.scrollOffset = this.selectedIndex;
+    }
+  }
+
+  // ── 动作逻辑 ──
+
+  private getActionsForItem(item: DisplayItem): string[] {
+    if (item.source === 'equipment') {
+      return ['卸下'];
+    }
+    // 消耗品和灵魂可以使用
+    if (item.type === 'consumable' || item.type === 'soul' || item.type === 'humanity') {
+      return ['使用', '丢弃'];
+    }
+    return ['丢弃'];
+  }
+
+  private executeAction(player: Player): void {
+    const items = this.cachedDisplayItems;
+    if (this.selectedIndex >= items.length) return;
+    const item = items[this.selectedIndex];
+    const action = this.actions[this.selectedAction];
+
+    if (action === '使用') {
+      // 通过 InventorySystem 的索引找到正确的物品
+      const invIdx = player.inventory.findIndex(i => i.itemId === item.id);
+      if (invIdx !== -1) {
+        this.onItemUsed?.(item.id);
+      }
+    } else if (action === '丢弃') {
+      this.onItemDiscarded?.(item.id);
+    } else if (action === '卸下' && item.equipmentSlot) {
+      this.onUnequipped?.(item.equipmentSlot);
+    }
+
+    this.viewMode = 'list';
+  }
+
+  // ── 构建统一显示列表 ──
+
+  private getDisplayItems(player: Player): DisplayItem[] {
+    this.cachedDisplayItems = this.buildDisplayItems(player);
+    return this.cachedDisplayItems;
+  }
+
+  private buildDisplayItems(player: Player): DisplayItem[] {
+    const cat = this.selectedCategory;
+
+    // 武器分类：显示已装备的武器
+    if (cat === 1) {
+      return this.getEquippedWeapons(player);
+    }
+    // 防具分类：显示已装备的防具
+    if (cat === 2) {
+      return this.getEquippedArmor(player);
+    }
+
+    // 消耗品/材料/关键物品：从 player.inventory 过滤
+    const typeMap: Record<number, string> = { 3: 'consumable', 4: 'material', 5: 'key' };
+    if (cat >= 3 && cat <= 5) {
+      const targetType = typeMap[cat];
+      return player.inventory
+        .filter(inv => {
+          const data = getItemData(inv.itemId);
+          return data && data.type === targetType;
+        })
+        .map(inv => {
+          const data = getItemData(inv.itemId)!;
+          return {
+            id: inv.itemId,
+            name: data.name,
+            type: data.type,
+            description: data.description,
+            source: 'inventory' as const,
+            quantity: inv.quantity,
+            effect: data.effect,
+          };
+        });
+    }
+
+    // 全部：背包物品 + 装备的武器/防具
+    const result: DisplayItem[] = [];
+
+    // 装备的武器
+    result.push(...this.getEquippedWeapons(player));
+    // 装备的防具
+    result.push(...this.getEquippedArmor(player));
+    // 背包物品
+    for (const inv of player.inventory) {
+      const data = getItemData(inv.itemId);
+      if (!data) continue;
+      result.push({
+        id: inv.itemId,
+        name: data.name,
+        type: data.type,
+        description: data.description,
+        source: 'inventory',
+        quantity: inv.quantity,
+        effect: data.effect,
+      });
+    }
+
+    return result;
+  }
+
+  private getEquippedWeapons(player: Player): DisplayItem[] {
+    const result: DisplayItem[] = [];
+    for (const slot of ['weapon1', 'weapon2'] as const) {
+      const weaponId = player.equipment[slot];
+      if (!weaponId) continue;
+      const data = getWeaponData(weaponId);
+      if (!data) continue;
+      const level = EquipmentSystem.getWeaponReinforceLevel(player, weaponId);
+      const reinforcedDamage = EquipmentSystem.getWeaponDamageWithReinforce(player, weaponId);
+      result.push({
+        id: weaponId,
+        name: level > 0 ? `${data.name} +${level}` : data.name,
+        type: 'weapon',
+        description: data.description,
+        source: 'equipment',
+        quantity: 1,
+        equipmentSlot: slot,
+        damage: reinforcedDamage,
+        weight: data.weight,
+        scaling: data.scaling,
+      });
+    }
+    return result;
+  }
+
+  private getEquippedArmor(player: Player): DisplayItem[] {
+    const result: DisplayItem[] = [];
+    for (const slot of ['helmet', 'chest', 'gloves', 'boots'] as const) {
+      const armorId = player.equipment[slot];
+      if (!armorId) continue;
+      const data = getArmorData(armorId);
+      if (!data) continue;
+      const slotName = { helmet: '头', chest: '胸', gloves: '手', boots: '足' }[slot];
+      result.push({
+        id: armorId,
+        name: data.name,
+        type: 'armor',
+        description: data.description,
+        source: 'equipment',
+        quantity: 1,
+        equipmentSlot: slot,
+        defense: data.defense,
+        weight: data.weight,
+      });
+    }
+    return result;
+  }
+
+  // ── 渲染 ──
+
   render(ctx: CanvasRenderingContext2D, width: number, height: number, player: Player): void {
     if (!this.isActive) return;
+
+    const displayItems = this.getDisplayItems(player);
 
     // 半透明背景
     ctx.fillStyle = 'rgba(0,0,0,0.8)';
@@ -89,7 +289,7 @@ export class InventoryUI {
     ctx.font = 'bold 20px serif';
     ctx.fillStyle = '#cc8822';
     ctx.textAlign = 'center';
-    ctx.fillText('背包', width / 2, panelY + 30);
+    ctx.fillText('背包 / 装备', width / 2, panelY + 30);
 
     // 分类标签
     const tabY = panelY + 50;
@@ -124,30 +324,50 @@ export class InventoryUI {
     const listY = tabY + 30;
     const listW = panelW * 0.55;
     const itemHeight = 28;
+    const maxVisible = 14;
 
-    const filteredItems = this.getFilteredItems(player);
+    // 钳制索引
+    if (displayItems.length > 0) {
+      this.selectedIndex = Math.min(this.selectedIndex, displayItems.length - 1);
+    }
 
-    for (let i = this.scrollOffset; i < filteredItems.length && i < this.scrollOffset + 14; i++) {
+    if (displayItems.length === 0) {
+      ctx.font = '13px sans-serif';
+      ctx.fillStyle = '#555';
+      ctx.textAlign = 'center';
+      ctx.fillText('（无物品）', listX + listW / 2, listY + 40);
+    }
+
+    for (let i = this.scrollOffset; i < displayItems.length && i < this.scrollOffset + maxVisible; i++) {
       const y = listY + (i - this.scrollOffset) * itemHeight;
       const isSelected = i === this.selectedIndex;
-      const invItem = filteredItems[i];
-      const data = getItemData(invItem.itemId);
+      const item = displayItems[i];
 
       if (isSelected) {
         ctx.fillStyle = 'rgba(200,150,50,0.15)';
         ctx.fillRect(listX, y - 2, listW, itemHeight);
       }
 
+      // 图标颜色标记
+      const typeColor = this.getTypeColor(item.type, item.source);
+      ctx.fillStyle = typeColor;
+      ctx.fillRect(listX + 6, y + 6, 4, 16);
+
       // 物品名称
       ctx.font = '14px sans-serif';
       ctx.fillStyle = isSelected ? '#ffcc44' : '#aaa';
       ctx.textAlign = 'left';
-      ctx.fillText(data?.name ?? invItem.itemId, listX + 10, y + 16);
+      ctx.fillText(item.name, listX + 16, y + 16);
 
-      // 数量
-      if (invItem.quantity > 1) {
+      // 数量 / 装备标记
+      if (item.source === 'equipment') {
+        ctx.fillStyle = '#66aa66';
+        ctx.font = '11px sans-serif';
+        ctx.fillText('装备中', listX + listW - 44, y + 16);
+      } else if (item.quantity > 1) {
         ctx.fillStyle = '#888';
-        ctx.fillText(`×${invItem.quantity}`, listX + listW - 40, y + 16);
+        ctx.font = '13px sans-serif';
+        ctx.fillText(`×${item.quantity}`, listX + listW - 36, y + 16);
       }
     }
 
@@ -156,43 +376,105 @@ export class InventoryUI {
     const detailY = listY;
     const detailW = panelW * 0.35;
 
-    if (filteredItems.length > 0 && this.selectedIndex < filteredItems.length) {
-      const invItem = filteredItems[this.selectedIndex];
-      const data = getItemData(invItem.itemId);
+    if (displayItems.length > 0 && this.selectedIndex < displayItems.length) {
+      const item = displayItems[this.selectedIndex];
 
-      if (data) {
-        // 物品名称
-        ctx.font = 'bold 16px sans-serif';
-        ctx.fillStyle = '#ffcc44';
-        ctx.textAlign = 'left';
-        ctx.fillText(data.name, detailX, detailY + 20);
+      // 物品名称
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillStyle = '#ffcc44';
+      ctx.textAlign = 'left';
+      ctx.fillText(item.name, detailX, detailY + 20);
 
-        // 类型
-        ctx.font = '12px sans-serif';
-        ctx.fillStyle = '#888';
-        ctx.fillText(`类型: ${data.type}`, detailX, detailY + 45);
+      // 类型
+      ctx.font = '12px sans-serif';
+      ctx.fillStyle = '#888';
+      const typeLabel = this.getTypeLabel(item.type, item.source);
+      ctx.fillText(`类型: ${typeLabel}`, detailX, detailY + 45);
 
-        // 描述
-        ctx.font = '13px sans-serif';
-        ctx.fillStyle = '#aaa';
-        this.wrapText(ctx, data.description, detailX, detailY + 70, detailW, 18);
+      // 描述
+      ctx.font = '13px sans-serif';
+      ctx.fillStyle = '#aaa';
+      this.wrapText(ctx, item.description, detailX, detailY + 68, detailW, 18);
 
-        // 效果
-        if (data.effect) {
-          ctx.fillStyle = '#66aa66';
-          ctx.fillText(`效果: ${data.effect.type} +${data.effect.value}`, detailX, detailY + 130);
+      let infoY = detailY + 110;
+
+      // 效果（消耗品）
+      if (item.effect) {
+        ctx.fillStyle = '#66aa66';
+        const effectLabel = this.getEffectLabel(item.effect.type, item.effect.value);
+        ctx.fillText(effectLabel, detailX, infoY);
+        infoY += 20;
+      }
+
+      // 武器属性
+      if (item.damage !== undefined) {
+        ctx.fillStyle = '#cc8844';
+        ctx.fillText(`伤害: ${item.damage}`, detailX, infoY);
+        infoY += 18;
+        if (item.weight !== undefined) {
+          ctx.fillStyle = '#888';
+          ctx.fillText(`重量: ${item.weight}`, detailX, infoY);
+          infoY += 18;
         }
-
-        // 操作按钮
-        if (this.viewMode === 'detail') {
-          const actionY = detailY + 180;
-          for (let a = 0; a < this.actions.length; a++) {
-            const ay = actionY + a * 30;
-            const isActionSelected = a === this.selectedAction;
-            ctx.font = isActionSelected ? 'bold 14px sans-serif' : '14px sans-serif';
-            ctx.fillStyle = isActionSelected ? '#ffcc44' : '#888';
-            ctx.fillText(this.actions[a], detailX + 20, ay);
+        if (item.scaling) {
+          ctx.fillStyle = '#888';
+          const scalings: string[] = [];
+          if (item.scaling.str > 0) scalings.push(`力${item.scaling.str.toFixed(1)}`);
+          if (item.scaling.dex > 0) scalings.push(`敏${item.scaling.dex.toFixed(1)}`);
+          if (item.scaling.int > 0) scalings.push(`智${item.scaling.int.toFixed(1)}`);
+          if (item.scaling.fth > 0) scalings.push(`信${item.scaling.fth.toFixed(1)}`);
+          if (scalings.length > 0) {
+            ctx.fillText(`加成: ${scalings.join(' / ')}`, detailX, infoY);
+            infoY += 18;
           }
+        }
+      }
+
+      // 防具属性
+      if (item.defense !== undefined) {
+        ctx.fillStyle = '#4488cc';
+        ctx.fillText(`防御: ${item.defense}`, detailX, infoY);
+        infoY += 18;
+        if (item.weight !== undefined) {
+          ctx.fillStyle = '#888';
+          ctx.fillText(`重量: ${item.weight}`, detailX, infoY);
+          infoY += 18;
+        }
+      }
+
+      // 装备重量信息
+      if (item.source === 'equipment') {
+        infoY += 6;
+        ctx.fillStyle = '#666';
+        ctx.font = '11px sans-serif';
+        const eqWeight = EquipmentSystem.getEquippedWeight(player);
+        const maxLoad = player.stats.maxEquipLoad;
+        const ratio = EquipmentSystem.getWeightRatio(player);
+        const rollType = EquipmentSystem.getRollType(ratio);
+        const rollLabel = { fast: '快翻滚', medium: '中翻滚', slow: '慢翻滚', none: '无法翻滚' }[rollType];
+        ctx.fillText(`装备重量: ${eqWeight.toFixed(1)} / ${maxLoad} (${rollLabel})`, detailX, infoY);
+      }
+
+      // 操作按钮
+      if (this.viewMode === 'detail' && this.actions.length > 0) {
+        const actionY = detailY + 200;
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = '#555';
+        ctx.fillText('── 操作 ──', detailX, actionY - 6);
+
+        for (let a = 0; a < this.actions.length; a++) {
+          const ay = actionY + 10 + a * 28;
+          const isActionSelected = a === this.selectedAction;
+          ctx.font = isActionSelected ? 'bold 14px sans-serif' : '14px sans-serif';
+          ctx.fillStyle = isActionSelected ? '#ffcc44' : '#888';
+
+          // 选中指示器
+          if (isActionSelected) {
+            ctx.fillStyle = '#ffcc44';
+            ctx.fillText('▸', detailX + 6, ay);
+          }
+          ctx.fillStyle = isActionSelected ? '#ffcc44' : '#888';
+          ctx.fillText(this.actions[a], detailX + 22, ay);
         }
       }
     }
@@ -206,21 +488,43 @@ export class InventoryUI {
     ctx.textAlign = 'left';
   }
 
-  private getFilteredItems(player: Player): Array<{ itemId: string; quantity: number }> {
-    if (this.selectedCategory === 0) return player.inventory;
+  // ── 辅助方法 ──
 
-    const typeMap: Record<number, string> = {
-      1: 'weapon', 2: 'armor', 3: 'consumable', 4: 'material', 5: 'key',
+  private getTypeColor(type: string, source: string): string {
+    if (source === 'equipment') return '#4488cc';
+    switch (type) {
+      case 'consumable': return '#44cc44';
+      case 'soul': return '#ffcc44';
+      case 'material': return '#cc8844';
+      case 'key': return '#cc44cc';
+      case 'humanity': return '#ff88cc';
+      default: return '#888';
+    }
+  }
+
+  private getTypeLabel(type: string, source: string): string {
+    if (source === 'equipment') {
+      return type === 'weapon' ? '武器（已装备）' : '防具（已装备）';
+    }
+    const labels: Record<string, string> = {
+      consumable: '消耗品',
+      soul: '灵魂道具',
+      material: '材料',
+      key: '关键物品',
+      humanity: '人性',
     };
-    const targetType = typeMap[this.selectedCategory];
+    return labels[type] ?? type;
+  }
 
-    return player.inventory.filter((inv) => {
-      const data = getItemData(inv.itemId);
-      if (!data) return false;
-      if (targetType === 'weapon') return data.type === 'consumable' && false; // 武器不在物品系统
-      if (targetType === 'armor') return false;
-      return data.type === targetType;
-    });
+  private getEffectLabel(type: string, value: number): string {
+    switch (type) {
+      case 'heal': return `恢复 ${value} 生命值`;
+      case 'restore-stamina': return `恢复 ${value} 体力`;
+      case 'gain-souls': return `获得 ${value} 灵魂`;
+      case 'gain-humanity': return `获得 ${value} 人性`;
+      case 'cure-poison': return '解除中毒';
+      default: return `${type}: ${value}`;
+    }
   }
 
   private wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number): void {

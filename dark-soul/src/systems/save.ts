@@ -55,10 +55,17 @@ export class SaveSystem {
 
     const levelId = engine.currentLevelId;
 
-    // 收集已激活篝火
+    // 收集已激活篝火（含位置）
     const activatedBonfires = engine.entities
       .filter((e): e is Bonfire => e instanceof Bonfire && e.isActivated)
-      .map((b) => ({ id: b.bonfireId, name: b.name, levelId }));
+      .map((b) => ({ id: b.bonfireId, name: b.name, levelId, position: { x: b.position.x, y: b.position.y } }));
+
+    // 合并全局篝火注册表
+    for (const [id, bonfire] of engine.globalBonfires) {
+      if (!activatedBonfires.find(b => b.id === id)) {
+        activatedBonfires.push({ id: bonfire.id, name: bonfire.name, levelId: bonfire.levelId, position: bonfire.position });
+      }
+    }
 
     // 收集武器强化等级
     const reinforceLevels: Record<string, number> = {};

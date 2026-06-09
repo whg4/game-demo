@@ -190,14 +190,14 @@ export class Level04 extends Level {
     // ── 传送门（Boss击杀后激活） ──
     const portal = new Portal(
       { x: 35 * 32 + 16, y: 30 * 32 + 16 },
-      'level-03', // 返回幽邃教堂
-      { x: 5 * 32 + 16, y: 5 * 32 + 16 }
+      'level-05',
+      { x: 4 * 32 + 16, y: 4 * 32 + 16 }
     );
     const origBossDie = boss.die.bind(boss);
     boss.die = function () {
       origBossDie();
       portal.activate();
-      engine.screenHints.show('传送门已开启', '#ffcc44');
+      engine.screenHints.show('传送门已开启，通往洛斯里克城堡', '#ffcc44');
     };
     engine.addEntity(portal);
   }

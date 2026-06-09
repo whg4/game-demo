@@ -14,8 +14,10 @@ import { HUD } from '../ui/hud';
 import { MainMenu } from '../ui/menu';
 import { DeathScreen } from '../ui/death-screen';
 import { InventoryUI } from '../ui/inventory-ui';
+import { InventorySystem } from '../systems/inventory';
 import { BonfireUI } from '../ui/bonfire-ui';
 import type { TeleportDestination } from '../ui/bonfire-ui';
+import type { EquipmentSlots } from '../types';
 import { DialogSystem } from '../ui/dialog';
 import { PauseMenu } from '../ui/pause-menu';
 import { SaveSlotUI } from '../ui/save-slot-ui';
@@ -70,6 +72,9 @@ export class GameEngine {
   currentLevel: Level | null = null;
   traps: Trap[] = [];
 
+  /** 全局篝火注册表：跨关卡保存已激活篝火 */
+  globalBonfires: Map<string, { id: string; name: string; levelId: string; position: { x: number; y: number } }> = new Map();
+
   gameState: GameState = 'loading';
   entities: Entity[] = [];
   private entitiesToAdd: Entity[] = [];
@@ -88,7 +93,7 @@ export class GameEngine {
 
   onStartGame: (() => void) | null = null;
   onContinueGame: (() => void) | null = null;
-  onLevelTransition: ((levelId: string) => void) | null = null;
+  onLevelTransition: ((levelId: string, spawnPosition?: { x: number; y: number }) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -147,6 +152,40 @@ export class GameEngine {
       this.entities.length = 0;
       this.traps.length = 0;
       this.gameState = 'main-menu';
+    };
+
+    // 背包UI回调
+    this.inventoryUI.onItemUsed = (itemId) => {
+      const player = this.getPlayer() as Player | null;
+      if (!player) return;
+      const invIdx = player.inventory.findIndex(i => i.itemId === itemId);
+      if (invIdx !== -1) {
+        const success = InventorySystem.useItem(player, invIdx);
+        if (success) {
+          this.particles.emitHealEffect(player.position);
+          this.screenHints.show('已使用物品', '#44cc44');
+        } else {
+          this.screenHints.show('无法使用', '#cc4444');
+        }
+      }
+    };
+    this.inventoryUI.onItemDiscarded = (itemId) => {
+      const player = this.getPlayer() as Player | null;
+      if (!player) return;
+      const success = InventorySystem.removeItem(player.inventory, itemId, 1);
+      if (success) {
+        this.screenHints.show('已丢弃物品', '#888');
+      }
+    };
+    this.inventoryUI.onUnequipped = (slot: keyof EquipmentSlots) => {
+      const player = this.getPlayer() as Player | null;
+      if (!player) return;
+      if (slot === 'weapon1' && !player.equipment.weapon2) {
+        this.screenHints.show('至少保留一把武器', '#cc4444');
+        return;
+      }
+      EquipmentSystem.unequip(player, slot);
+      this.screenHints.show('已卸下装备', '#888');
     };
   }
 
@@ -229,7 +268,7 @@ export class GameEngine {
         break;
 
       case 'inventory':
-        this.inventoryUI.update(this.input);
+        if (player) this.inventoryUI.update(this.input, player);
         if (!this.inventoryUI.isActive) this.gameState = 'playing';
         break;
 
@@ -303,6 +342,15 @@ export class GameEngine {
         if (entity instanceof Bonfire && entity.active) {
           if (entity.distanceTo(player) < entity.interactRange) {
             entity.interact(player, this);
+
+            // 注册到全局篝火表
+            this.globalBonfires.set(entity.bonfireId, {
+              id: entity.bonfireId,
+              name: entity.name,
+              levelId: this.currentLevelId,
+              position: { x: entity.position.x, y: entity.position.y },
+            });
+
             this.saveSystem.autoSave(this);
             this.screenHints.show('篝火已点燃，进度已保存', '#ff8844');
             this.gameState = 'bonfire-menu';
@@ -319,7 +367,9 @@ export class GameEngine {
             };
             this.bonfireUI.onTeleport = (dest) => {
               this.saveSystem.autoSave(this);
-              this.onLevelTransition?.(dest.levelId);
+              // 查找目标篝火位置
+              const destBonfire = this.globalBonfires.get(dest.id);
+              this.onLevelTransition?.(dest.levelId, destBonfire?.position);
             };
             break;
           }
@@ -562,14 +612,25 @@ export class GameEngine {
   }
 
   private collectActivatedBonfires(): TeleportDestination[] {
+    // 从全局注册表收集所有已激活篝火
     const result: TeleportDestination[] = [];
+    for (const bonfire of this.globalBonfires.values()) {
+      result.push({
+        id: bonfire.id,
+        name: bonfire.name,
+        levelId: bonfire.levelId,
+      });
+    }
+    // 也添加当前关卡中已激活但未注册的篝火
     for (const entity of this.entities) {
       if (entity instanceof Bonfire && entity.isActivated) {
-        result.push({
-          id: entity.bonfireId,
-          name: entity.name,
-          levelId: this.currentLevelId,
-        });
+        if (!this.globalBonfires.has(entity.bonfireId)) {
+          result.push({
+            id: entity.bonfireId,
+            name: entity.name,
+            levelId: this.currentLevelId,
+          });
+        }
       }
     }
     return result;

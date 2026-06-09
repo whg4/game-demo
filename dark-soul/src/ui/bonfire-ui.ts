@@ -325,7 +325,7 @@ export class BonfireUI {
     // 篝火列表
     const listStartY = y + 65;
     for (let i = 0; i < this.bonfires.length; i++) {
-      const by = listStartY + i * 40;
+      const by = listStartY + i * 48;
       const isSelected = i === this.selectedBonfire;
       const bonfire = this.bonfires[i];
 
@@ -338,6 +338,20 @@ export class BonfireUI {
       ctx.fillStyle = isSelected ? '#ffcc44' : '#aaa';
       ctx.textAlign = 'left';
       ctx.fillText(`🔥 ${bonfire.name}`, x + 30, by + 8);
+
+      // 显示关卡名称
+      const levelNames: Record<string, string> = {
+        'level-01': '火焰链接之墓穴',
+        'level-02': '不死聚落',
+        'level-03': '幽邃教堂',
+        'level-04': '卡萨斯地下墓地',
+        'level-05': '洛斯里克城堡',
+        'level-hub': '传火祭祀场',
+      };
+      const levelName = levelNames[bonfire.levelId] ?? bonfire.levelId;
+      ctx.font = '11px sans-serif';
+      ctx.fillStyle = '#666';
+      ctx.fillText(`  ${levelName}`, x + 30, by + 22);
     }
 
     // 提示

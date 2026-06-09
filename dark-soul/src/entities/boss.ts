@@ -2,6 +2,7 @@ import { Enemy } from './enemy';
 import type { EnemyData, BossPhase, Vector2 } from '../types';
 import type { Entity as IEntity } from './entity';
 import type { GameEngine } from '../core/engine';
+import type { Camera } from '../core/camera';
 import { vec2Normalize, vec2Sub, vec2FromAngle } from '../utils/math';
 import { chance } from '../utils/random';
 
@@ -13,6 +14,10 @@ interface BossAbility {
   execute: (boss: Boss, target: IEntity) => void;
 }
 
+/**
+ * Boss实体 - 3阶段战斗系统。
+ * 所有能力动画通过 deltaTime 驱动，不使用外部计时器。
+ */
 export class Boss extends Enemy {
   bossId: string;
   currentPhase: BossPhase = 1;
@@ -29,10 +34,37 @@ export class Boss extends Enemy {
   private phaseDamageMultiplier: number = 1;
   private phaseSpeedMultiplier: number = 1;
 
+  // ── 技能动画状态（替代 setTimeout / rAF / setInterval）──
+  private abilityState: 'none' | 'windup' | 'dash' | 'combo-hit' | 'aoe-cast' = 'none';
+  private abilityTimer: number = 0;
+  private abilityTarget: IEntity | null = null;
+  private abilityDamage: number = 0;
+  private abilityRange: number = 0;
+
+  // 冲刺相关
+  private dashDirection: Vector2 = { x: 0, y: 0 };
+  private dashSpeed: number = 0;
+  private dashDuration: number = 0;
+  private dashDamage: number = 0;
+  private dashRange: number = 0;
+  private dashTrailActive: boolean = false;
+
+  // 狂暴连击相关
+  private comboHits: number = 0;
+  private comboMaxHits: number = 0;
+  private comboInterval: number = 250;
+  private comboTimer: number = 0;
+  private comboDamage: number = 0;
+
   // Boss特效
   private auraParticles: Array<{
     x: number; y: number; vx: number; vy: number;
     life: number; maxLife: number; size: number; color: string;
+  }> = [];
+
+  // 火焰冲刺轨迹
+  private trailParticles: Array<{
+    x: number; y: number; life: number;
   }> = [];
 
   constructor(position: Vector2, data: EnemyData, bossId: string, patrolPoints?: Vector2[]) {
@@ -51,6 +83,14 @@ export class Boss extends Enemy {
       return;
     }
 
+    // 更新技能动画状态
+    if (this.abilityState !== 'none') {
+      this.updateAbilityState(deltaTime);
+      this.updateAuraParticles(deltaTime);
+      this.updateTrailParticles(deltaTime);
+      return;
+    }
+
     // 检测阶段转换
     this.checkPhaseTransition();
 
@@ -61,15 +101,116 @@ export class Boss extends Enemy {
 
     // 更新光环粒子
     this.updateAuraParticles(deltaTime);
+    this.updateTrailParticles(deltaTime);
 
     // 使用Boss特定战斗逻辑
     this.doBossCombat(deltaTime);
   }
 
-  render(ctx: CanvasRenderingContext2D, camera: import('../core/camera').Camera): void {
+  // ── 技能动画状态机 ──
+
+  private updateAbilityState(deltaTime: number): void {
+    this.abilityTimer -= deltaTime;
+
+    switch (this.abilityState) {
+      case 'windup':
+        // 蓄力阶段，等待 timer 到 0 后执行攻击
+        if (this.abilityTimer <= 0) {
+          this.executeWindupAttack();
+        }
+        break;
+
+      case 'dash':
+        // 冲刺移动
+        this.position.x += this.dashDirection.x * this.dashSpeed * (deltaTime / 1000);
+        this.position.y += this.dashDirection.y * this.dashSpeed * (deltaTime / 1000);
+
+        // 火焰冲刺产生轨迹
+        if (this.dashTrailActive) {
+          this.trailParticles.push({
+            x: this.position.x,
+            y: this.position.y,
+            life: 300,
+          });
+        }
+
+        if (this.abilityTimer <= 0) {
+          // 冲刺结束，检测命中
+          if (this.abilityTarget && !this.abilityTarget.isDead()) {
+            if (this.distanceTo(this.abilityTarget as any) <= this.dashRange) {
+              this.abilityTarget.takeDamage(Math.floor(this.dashDamage * this.phaseDamageMultiplier), this);
+            }
+          }
+          this.endAbility();
+        }
+        break;
+
+      case 'combo-hit':
+        this.comboTimer -= deltaTime;
+        if (this.comboTimer <= 0) {
+          this.comboTimer = this.comboInterval;
+          if (this.comboHits < this.comboMaxHits && this.abilityTarget && !this.abilityTarget.isDead()) {
+            if (this.distanceTo(this.abilityTarget as any) <= 50) {
+              this.abilityTarget.takeDamage(Math.floor(this.comboDamage * this.phaseDamageMultiplier), this);
+            }
+            this.comboHits++;
+          }
+          if (this.comboHits >= this.comboMaxHits || !this.abilityTarget || this.abilityTarget.isDead() || this.isDead()) {
+            this.endAbility();
+          }
+        }
+        break;
+
+      case 'aoe-cast':
+        // 施法中，等待 timer 到 0 后执行AOE
+        if (this.abilityTimer <= 0) {
+          if (this.abilityTarget && !this.abilityTarget.isDead()) {
+            const dist = this.distanceTo(this.abilityTarget as any);
+            if (dist <= this.abilityRange) {
+              this.abilityTarget.takeDamage(Math.floor(this.abilityDamage * this.phaseDamageMultiplier), this);
+            }
+          }
+          this.isInvincible = false;
+          this.endAbility();
+        }
+        break;
+    }
+  }
+
+  private executeWindupAttack(): void {
+    // 横扫斩击命中检测
+    if (this.abilityTarget && !this.abilityTarget.isDead()) {
+      if (this.distanceTo(this.abilityTarget as any) <= this.abilityRange) {
+        this.abilityTarget.takeDamage(Math.floor(this.abilityDamage * this.phaseDamageMultiplier), this);
+      }
+    }
+    this.endAbility();
+  }
+
+  private endAbility(): void {
+    this.abilityState = 'none';
+    this.isAttacking = false;
+    this.state = 'idle';
+    this.abilityTarget = null;
+    this.dashTrailActive = false;
+  }
+
+  render(ctx: CanvasRenderingContext2D, camera: Camera): void {
     if (!this.active) return;
 
     const screen = camera.worldToScreen(this.position);
+
+    // 火焰冲刺轨迹
+    for (const p of this.trailParticles) {
+      const ps = camera.worldToScreen({ x: p.x, y: p.y });
+      const alpha = p.life / 300;
+      ctx.globalAlpha = alpha * 0.5;
+      ctx.fillStyle = '#ff4400';
+      ctx.beginPath();
+      ctx.arc(ps.x, ps.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     // 光环粒子
     for (const p of this.auraParticles) {
@@ -265,13 +406,11 @@ export class Boss extends Enemy {
         execute: (boss, target) => {
           boss.isAttacking = true;
           boss.state = 'attacking';
-          setTimeout(() => {
-            if (boss.distanceTo(target as any) <= 50) {
-              target.takeDamage(Math.floor(50 * boss.phaseDamageMultiplier), boss);
-            }
-            boss.isAttacking = false;
-            boss.state = 'idle';
-          }, 400);
+          boss.abilityState = 'windup';
+          boss.abilityTimer = 400;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 50;
+          boss.abilityRange = 50;
         },
       },
       {
@@ -282,26 +421,15 @@ export class Boss extends Enemy {
         execute: (boss, target) => {
           boss.isAttacking = true;
           boss.state = 'attacking';
-          const dir = boss.directionTo(target as any);
-          // 冲刺
-          const dashDist = 100;
-          const dashDuration = 300;
-          const startTime = Date.now();
-          const dash = () => {
-            const elapsed = Date.now() - startTime;
-            if (elapsed < dashDuration) {
-              boss.position.x += dir.x * (dashDist / dashDuration) * 16;
-              boss.position.y += dir.y * (dashDist / dashDuration) * 16;
-              requestAnimationFrame(dash);
-            } else {
-              if (boss.distanceTo(target as any) <= 45) {
-                target.takeDamage(Math.floor(40 * boss.phaseDamageMultiplier), boss);
-              }
-              boss.isAttacking = false;
-              boss.state = 'idle';
-            }
-          };
-          requestAnimationFrame(dash);
+          boss.abilityState = 'dash';
+          boss.abilityTimer = 300;
+          boss.abilityTarget = target;
+          boss.dashDirection = boss.directionTo(target as any);
+          boss.dashSpeed = 400;
+          boss.dashDuration = 300;
+          boss.dashDamage = 40;
+          boss.dashRange = 45;
+          boss.dashTrailActive = false;
         },
       },
     ];
@@ -320,28 +448,15 @@ export class Boss extends Enemy {
         execute: (boss, target) => {
           boss.isAttacking = true;
           boss.state = 'attacking';
-          const dir = boss.directionTo(target as any);
-          const dashDist = 130;
-          const dashDuration = 250;
-          const startTime = Date.now();
-          const trailParticles: Vector2[] = [];
-
-          const dash = () => {
-            const elapsed = Date.now() - startTime;
-            if (elapsed < dashDuration) {
-              boss.position.x += dir.x * (dashDist / dashDuration) * 16;
-              boss.position.y += dir.y * (dashDist / dashDuration) * 16;
-              trailParticles.push({ ...boss.position });
-              requestAnimationFrame(dash);
-            } else {
-              if (boss.distanceTo(target as any) <= 50) {
-                target.takeDamage(Math.floor(60 * boss.phaseDamageMultiplier), boss);
-              }
-              boss.isAttacking = false;
-              boss.state = 'idle';
-            }
-          };
-          requestAnimationFrame(dash);
+          boss.abilityState = 'dash';
+          boss.abilityTimer = 250;
+          boss.abilityTarget = target;
+          boss.dashDirection = boss.directionTo(target as any);
+          boss.dashSpeed = 520;
+          boss.dashDuration = 250;
+          boss.dashDamage = 60;
+          boss.dashRange = 50;
+          boss.dashTrailActive = true;
         },
       },
     ];
@@ -361,17 +476,11 @@ export class Boss extends Enemy {
           boss.isAttacking = true;
           boss.state = 'attacking';
           boss.isInvincible = true;
-
-          setTimeout(() => {
-            // 360° AOE
-            const dist = boss.distanceTo(target as any);
-            if (dist <= 100) {
-              target.takeDamage(Math.floor(80 * boss.phaseDamageMultiplier), boss);
-            }
-            boss.isAttacking = false;
-            boss.isInvincible = false;
-            boss.state = 'idle';
-          }, 800);
+          boss.abilityState = 'aoe-cast';
+          boss.abilityTimer = 800;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 80;
+          boss.abilityRange = 100;
         },
       },
       {
@@ -382,21 +491,13 @@ export class Boss extends Enemy {
         execute: (boss, target) => {
           boss.isAttacking = true;
           boss.state = 'attacking';
-
-          let hits = 0;
-          const maxHits = 5;
-          const hitInterval = setInterval(() => {
-            if (hits >= maxHits || boss.isDead()) {
-              clearInterval(hitInterval);
-              boss.isAttacking = false;
-              boss.state = 'idle';
-              return;
-            }
-            if (boss.distanceTo(target as any) <= 50) {
-              target.takeDamage(Math.floor(35 * boss.phaseDamageMultiplier), boss);
-            }
-            hits++;
-          }, 250);
+          boss.abilityState = 'combo-hit';
+          boss.abilityTarget = target;
+          boss.comboHits = 0;
+          boss.comboMaxHits = 5;
+          boss.comboInterval = 250;
+          boss.comboTimer = 0; // 立即开始第一次打击
+          boss.comboDamage = 35;
         },
       },
     ];
@@ -437,6 +538,15 @@ export class Boss extends Enemy {
         size: 1 + Math.random() * 2,
         color: this.currentPhase === 2 ? '#ff8800' : '#ff3300',
       });
+    }
+  }
+
+  private updateTrailParticles(deltaTime: number): void {
+    for (let i = this.trailParticles.length - 1; i >= 0; i--) {
+      this.trailParticles[i].life -= deltaTime;
+      if (this.trailParticles[i].life <= 0) {
+        this.trailParticles.splice(i, 1);
+      }
     }
   }
 }

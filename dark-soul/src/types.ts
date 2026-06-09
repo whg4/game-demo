@@ -182,7 +182,7 @@ export interface SaveData {
     humanity?: number;
     isHuman?: boolean;
   };
-  bonfires: Array<{ id: string; name: string; levelId: string }>;
+  bonfires: Array<{ id: string; name: string; levelId: string; position?: { x: number; y: number } }>;
   defeatedEnemies: string[];
   openedChests: string[];
   unlockedShortcuts: string[];

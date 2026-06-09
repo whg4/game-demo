@@ -3,6 +3,7 @@ import { Tilemap } from './tilemap';
 import { Bonfire } from '../entities/bonfire';
 import { NPC } from '../entities/npc';
 import { ItemDrop } from '../entities/item-drop';
+import { Portal } from '../entities/portal';
 import type { GameEngine } from '../core/engine';
 
 export class LevelHub extends Level {
@@ -115,5 +116,38 @@ export class LevelHub extends Level {
     const bonfireBottomRight = new Bonfire({ x: 24 * 32 + 16, y: 24 * 32 + 16 }, 'bonfire-bottom-right', '通往墓地');
     bonfireBottomRight.isActivated = true;
     engine.addEntity(bonfireBottomRight);
+
+    // ── 传送门：连接到各关卡 ──
+    const portalToLevel01 = new Portal(
+      { x: 6 * 32 + 16, y: 5 * 32 + 16 },
+      'level-01',
+      { x: 14 * 32 + 16, y: 6 * 32 + 16 }
+    );
+    portalToLevel01.activate();
+    engine.addEntity(portalToLevel01);
+
+    const portalToLevel02 = new Portal(
+      { x: 23 * 32 + 16, y: 5 * 32 + 16 },
+      'level-02',
+      { x: 8 * 32 + 16, y: 5 * 32 + 16 }
+    );
+    portalToLevel02.activate();
+    engine.addEntity(portalToLevel02);
+
+    const portalToLevel03 = new Portal(
+      { x: 6 * 32 + 16, y: 24 * 32 + 16 },
+      'level-03',
+      { x: 7 * 32 + 16, y: 5 * 32 + 16 }
+    );
+    portalToLevel03.activate();
+    engine.addEntity(portalToLevel03);
+
+    const portalToLevel04 = new Portal(
+      { x: 23 * 32 + 16, y: 24 * 32 + 16 },
+      'level-04',
+      { x: 4 * 32 + 16, y: 4 * 32 + 16 }
+    );
+    portalToLevel04.activate();
+    engine.addEntity(portalToLevel04);
   }
 }
