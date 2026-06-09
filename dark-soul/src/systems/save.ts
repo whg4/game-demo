@@ -2,6 +2,7 @@ import type { SaveData } from '../types';
 import type { GameEngine } from '../core/engine';
 import { Player } from '../entities/player';
 import { Bonfire } from '../entities/bonfire';
+import { Lever, Gate } from '../entities/lever';
 
 export class SaveSystem {
   private storageKey = 'dark-souls-web-save';
@@ -91,7 +92,9 @@ export class SaveSystem {
         .filter((e) => e.isDead() && e.collisionLayer === 'enemy')
         .map((e) => e.id),
       openedChests: [],
-      unlockedShortcuts: [],
+      unlockedShortcuts: engine.entities
+        .filter((e): e is Lever => e instanceof Lever && e.isActivated)
+        .map((l) => l.leverId),
       bloodstain: player.bloodstain
         ? { position: { ...player.bloodstain.position }, souls: player.bloodstain.souls, levelId }
         : null,
@@ -135,6 +138,22 @@ export class SaveSystem {
     }
     if (data.player.isHuman !== undefined) {
       player.isHuman = data.player.isHuman;
+    }
+
+    // 恢复捷径状态
+    if (data.unlockedShortcuts) {
+      for (const entity of engine.entities) {
+        if (entity instanceof Lever && data.unlockedShortcuts.includes(entity.leverId)) {
+          entity.isActivated = true;
+          // 静默打开对应门（不触发提示音效）
+          for (const gate of engine.entities) {
+            if (gate instanceof Gate && gate.gateId === entity.targetGateId) {
+              gate.open();
+              break;
+            }
+          }
+        }
+      }
     }
 
     // 重新计算派生属性

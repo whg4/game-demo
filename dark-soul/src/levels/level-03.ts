@@ -145,6 +145,8 @@ export class Level03 extends Level {
     // 物品
     engine.addEntity(new ItemDrop({ x: 25 * 32 + 16, y: 16 * 32 + 16 }, 'titanite-shard', 3));
     engine.addEntity(new ItemDrop({ x: 26 * 32 + 16, y: 16 * 32 + 16 }, 'green-blossom', 2));
+    // 戒指掉落: 钢铁庇护戒指
+    engine.addEntity(new ItemDrop({ x: 24 * 32 + 16, y: 16 * 32 + 16 }, 'steel-protection-ring', 1));
 
     // ── 精英区：黑骑士守卫 ──
     engine.addEntity(new Enemy({ x: 30 * 32 + 16, y: 18 * 32 + 16 }, blackKnight, [

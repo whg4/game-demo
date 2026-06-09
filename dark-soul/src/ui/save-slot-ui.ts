@@ -26,6 +26,10 @@ export class SaveSlotUI {
     this.isActive = false;
   }
 
+  getMode(): 'save' | 'load' {
+    return this.mode;
+  }
+
   update(input: InputManager): void {
     if (!this.isActive) return;
 

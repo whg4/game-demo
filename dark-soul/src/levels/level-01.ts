@@ -7,6 +7,7 @@ import { ItemDrop } from '../entities/item-drop';
 import { Trap } from '../entities/trap';
 import { NPC } from '../entities/npc';
 import { Portal } from '../entities/portal';
+import { Lever, Gate } from '../entities/lever';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -125,6 +126,8 @@ export class Level01 extends Level {
     // 物品掉落: 宝箱房
     engine.addEntity(new ItemDrop({ x: 30 * 32 + 16, y: 13 * 32 + 16 }, 'titanite-shard', 3));
     engine.addEntity(new ItemDrop({ x: 30 * 32 + 16, y: 14 * 32 + 16 }, 'green-blossom', 2));
+    // 戒指掉落: 生命戒指
+    engine.addEntity(new ItemDrop({ x: 28 * 32 + 16, y: 13 * 32 + 16 }, 'life-ring', 1));
 
     // ── Boss房间前哨兵 ──
     engine.addEntity(new Enemy({ x: 33 * 32 + 16, y: 17 * 32 + 16 }, soldier, [
@@ -146,6 +149,11 @@ export class Level01 extends Level {
 
     // ── Boss房间物品 ──
     engine.addEntity(new ItemDrop({ x: 36 * 32 + 16, y: 25 * 32 + 16 }, 'estus-flask', 1));
+
+    // ── 捷径：拉杆开门 ──
+    // 拉杆在Boss房附近，门在篝火到Boss的路径上
+    engine.addEntity(new Gate({ x: 20 * 32 + 16, y: 10 * 32 + 16 }, 'gate-01'));
+    engine.addEntity(new Lever({ x: 35 * 32 + 16, y: 19 * 32 + 16 }, 'lever-01', 'gate-01'));
 
     // ── 传送门（Boss击杀后激活） ──
     const portal = new Portal(

@@ -3,6 +3,7 @@ import type { InputManager } from '../core/input';
 import type { InventoryItem, EquipmentSlots } from '../types';
 import { getItemData } from '../systems/inventory';
 import { getWeaponData, getArmorData, EquipmentSystem } from '../systems/equipment';
+import { getRingData, RingSystem } from '../systems/rings';
 
 // ── 统一显示项类型 ──
 
@@ -24,7 +25,7 @@ interface DisplayItem {
 export class InventoryUI {
   isActive: boolean = false;
   private selectedCategory: number = 0;
-  private categories = ['全部', '武器', '防具', '消耗品', '材料', '关键物品'];
+  private categories = ['全部', '武器', '防具', '戒指', '消耗品', '材料', '关键物品'];
   private selectedIndex: number = 0;
   private scrollOffset: number = 0;
 
@@ -165,10 +166,14 @@ export class InventoryUI {
     if (cat === 2) {
       return this.getEquippedArmor(player);
     }
+    // 戒指分类：显示已装备的戒指
+    if (cat === 3) {
+      return this.getEquippedRings(player);
+    }
 
     // 消耗品/材料/关键物品：从 player.inventory 过滤
-    const typeMap: Record<number, string> = { 3: 'consumable', 4: 'material', 5: 'key' };
-    if (cat >= 3 && cat <= 5) {
+    const typeMap: Record<number, string> = { 4: 'consumable', 5: 'material', 6: 'key' };
+    if (cat >= 4 && cat <= 6) {
       const targetType = typeMap[cat];
       return player.inventory
         .filter(inv => {
@@ -189,13 +194,15 @@ export class InventoryUI {
         });
     }
 
-    // 全部：背包物品 + 装备的武器/防具
+    // 全部：背包物品 + 装备的武器/防具/戒指
     const result: DisplayItem[] = [];
 
     // 装备的武器
     result.push(...this.getEquippedWeapons(player));
     // 装备的防具
     result.push(...this.getEquippedArmor(player));
+    // 装备的戒指
+    result.push(...this.getEquippedRings(player));
     // 背包物品
     for (const inv of player.inventory) {
       const data = getItemData(inv.itemId);
@@ -257,6 +264,26 @@ export class InventoryUI {
         equipmentSlot: slot,
         defense: data.defense,
         weight: data.weight,
+      });
+    }
+    return result;
+  }
+
+  private getEquippedRings(player: Player): DisplayItem[] {
+    const result: DisplayItem[] = [];
+    for (const slot of ['ring1', 'ring2'] as const) {
+      const ringId = player.equipment[slot];
+      if (!ringId) continue;
+      const data = getRingData(ringId);
+      if (!data) continue;
+      result.push({
+        id: ringId,
+        name: data.name,
+        type: 'ring',
+        description: data.description,
+        source: 'equipment',
+        quantity: 1,
+        equipmentSlot: slot,
       });
     }
     return result;
@@ -442,6 +469,34 @@ export class InventoryUI {
         }
       }
 
+      // 戒指属性
+      if (item.type === 'ring' && item.source === 'equipment') {
+        const ringData = getRingData(item.id);
+        if (ringData) {
+          ctx.fillStyle = '#cc88ff';
+          ctx.fillText('── 戒指加成 ──', detailX, infoY);
+          infoY += 18;
+          const bonusLabels: Record<string, string> = {
+            maxHP: '最大HP',
+            maxStamina: '最大体力',
+            maxEquipLoad: '最大装备重量',
+            strength: '力量',
+            dexterity: '敏捷',
+            intelligence: '智力',
+            faith: '信仰',
+            defense: '防御力',
+            staminaRecovery: '体力恢复',
+            soulBonus: '灵魂获取',
+          };
+          for (const [key, value] of Object.entries(ringData.bonus)) {
+            const label = bonusLabels[key] ?? key;
+            const displayVal = key === 'soulBonus' ? `+${((value as number) * 100).toFixed(0)}%` : `+${value}`;
+            ctx.fillText(`${label}: ${displayVal}`, detailX, infoY);
+            infoY += 16;
+          }
+        }
+      }
+
       // 装备重量信息
       if (item.source === 'equipment') {
         infoY += 6;
@@ -491,20 +546,26 @@ export class InventoryUI {
   // ── 辅助方法 ──
 
   private getTypeColor(type: string, source: string): string {
-    if (source === 'equipment') return '#4488cc';
+    if (source === 'equipment') return type === 'ring' ? '#cc88ff' : '#4488cc';
     switch (type) {
       case 'consumable': return '#44cc44';
       case 'soul': return '#ffcc44';
       case 'material': return '#cc8844';
       case 'key': return '#cc44cc';
       case 'humanity': return '#ff88cc';
+      case 'ring': return '#cc88ff';
       default: return '#888';
     }
   }
 
   private getTypeLabel(type: string, source: string): string {
     if (source === 'equipment') {
-      return type === 'weapon' ? '武器（已装备）' : '防具（已装备）';
+      const labels: Record<string, string> = {
+        weapon: '武器（已装备）',
+        armor: '防具（已装备）',
+        ring: '戒指（已装备）',
+      };
+      return labels[type] ?? '已装备';
     }
     const labels: Record<string, string> = {
       consumable: '消耗品',

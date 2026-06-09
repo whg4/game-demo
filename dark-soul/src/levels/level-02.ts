@@ -7,6 +7,7 @@ import { Boss } from '../entities/boss';
 import { ItemDrop } from '../entities/item-drop';
 import { Trap } from '../entities/trap';
 import { Portal } from '../entities/portal';
+import { Lever, Gate } from '../entities/lever';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -143,6 +144,8 @@ export class Level02 extends Level {
     // 物品
     engine.addEntity(new ItemDrop({ x: 15 * 32 + 16, y: 16 * 32 + 16 }, 'antidote', 3));
     engine.addEntity(new ItemDrop({ x: 16 * 32 + 16, y: 16 * 32 + 16 }, 'green-blossom', 2));
+    // 戒指掉落: 绿花戒指
+    engine.addEntity(new ItemDrop({ x: 14 * 32 + 16, y: 16 * 32 + 16 }, 'chloranthy-ring', 1));
 
     // ── 精英区 ──
     engine.addEntity(new Enemy({ x: 22 * 32 + 16, y: 17 * 32 + 16 }, gargoyle, [
@@ -182,6 +185,10 @@ export class Level02 extends Level {
     // 物品
     engine.addEntity(new ItemDrop({ x: 40 * 32 + 16, y: 26 * 32 + 16 }, 'soul-of-a-brave-warrior', 2));
     engine.addEntity(new ItemDrop({ x: 41 * 32 + 16, y: 26 * 32 + 16 }, 'divine-blessing', 1));
+
+    // ── 捷径：拉杆开门 ──
+    engine.addEntity(new Gate({ x: 35 * 32 + 16, y: 20 * 32 + 16 }, 'gate-02'));
+    engine.addEntity(new Lever({ x: 43 * 32 + 16, y: 27 * 32 + 16 }, 'lever-02', 'gate-02'));
 
     // ── Boss: 结晶老者 ──
     const boss = new Boss(

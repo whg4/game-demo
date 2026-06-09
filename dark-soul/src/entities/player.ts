@@ -1,5 +1,6 @@
 import { Entity } from './entity';
 import { Enemy } from './enemy';
+import { HiddenWall } from './hidden-wall';
 import { getWeaponData } from '../systems/equipment';
 import { EquipmentSystem } from '../systems/equipment';
 import type { Vector2, Direction, PlayerStats, EquipmentSlots, InventoryItem } from '../types';
@@ -69,6 +70,14 @@ export class Player extends Entity {
 
   // 武器强化等级 (weaponId → level, 0~10)
   weaponReinforceLevels: Map<string, number> = new Map();
+
+  // 基础属性（不含戒指加成，用于戒指重新计算）
+  _baseStats: PlayerStats | null = null;
+
+  // 戒指扩展加成
+  _ringStaminaRecovery: number = 0;
+  _ringDefense: number = 0;
+  _ringSoulBonus: number = 0;
 
   // 重生点
   respawnPoint: Vector2 = { x: 0, y: 0 };
@@ -415,10 +424,11 @@ export class Player extends Entity {
       return;
     }
 
-    // 恢复体力
+    // 恢复体力（含戒指加成）
+    const recoveryRate = this.staminaRecoveryRate + this._ringStaminaRecovery;
     this.stamina = Math.min(
       this.stats.maxStamina,
-      this.stamina + (this.staminaRecoveryRate * deltaTime) / 1000
+      this.stamina + (recoveryRate * deltaTime) / 1000
     );
   }
 
@@ -526,6 +536,22 @@ export class Player extends Entity {
         this.attackHitEntities.add(entity.id);
       }
     }
+
+    // 暗墙命中检测
+    for (const entity of this.engine.entities) {
+      if (!(entity instanceof HiddenWall)) continue;
+      if (!entity.active || entity.isRevealed) continue;
+      if (this.attackHitEntities.has(entity.id)) continue;
+
+      const dx = entity.position.x - hitCenter.x;
+      const dy = entity.position.y - hitCenter.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      if (dist < hitRadius + 16) {
+        entity.hit(this.engine);
+        this.attackHitEntities.add(entity.id);
+      }
+    }
   }
 
   private isBackAttack(target: Entity): boolean {
@@ -542,8 +568,8 @@ export class Player extends Entity {
 
     let finalDamage = amount;
 
-    // 防具减伤
-    const totalDefense = EquipmentSystem.getTotalDefense(this);
+    // 防具减伤（含戒指加成）
+    const totalDefense = EquipmentSystem.getTotalDefense(this) + this._ringDefense;
     finalDamage = Math.max(1, finalDamage - Math.floor(totalDefense * 0.5));
 
     // 格挡减伤

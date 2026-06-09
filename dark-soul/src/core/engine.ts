@@ -29,9 +29,11 @@ import { DamageNumberSystem } from '../effects/damage-number';
 import { ScreenEffects } from '../effects/screen-effects';
 import { SaveSystem } from '../systems/save';
 import { EquipmentSystem } from '../systems/equipment';
+import { RingSystem } from '../systems/rings';
 import { QuestSystem } from '../systems/quest';
 import { Trap } from '../entities/trap';
 import { ItemDrop } from '../entities/item-drop';
+import { Lever, Gate } from '../entities/lever';
 import type { Level } from '../levels/level';
 import type { GameState } from '../types';
 
@@ -94,6 +96,8 @@ export class GameEngine {
   onStartGame: (() => void) | null = null;
   onContinueGame: (() => void) | null = null;
   onLevelTransition: ((levelId: string, spawnPosition?: { x: number; y: number }) => void) | null = null;
+  /** 实体更新后的回调（用于物品拾取等外部 hook） */
+  onEntityUpdate: ((entities: Entity[], player: Player | null) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -130,7 +134,7 @@ export class GameEngine {
 
     this.saveSlotUI.onSelect = (slot) => {
       this.saveSlotUI.close();
-      if (this.saveSlotUI['mode'] === 'load') {
+      if (this.saveSlotUI.getMode() === 'load') {
         const data = this.saveSystem.load(slot);
         if (data) {
           this.onContinueGame?.();
@@ -184,7 +188,12 @@ export class GameEngine {
         this.screenHints.show('至少保留一把武器', '#cc4444');
         return;
       }
-      EquipmentSystem.unequip(player, slot);
+      // 戒指槽位使用 RingSystem
+      if (slot === 'ring1' || slot === 'ring2') {
+        RingSystem.unequipRing(player, slot);
+      } else {
+        EquipmentSystem.unequip(player, slot);
+      }
       this.screenHints.show('已卸下装备', '#888');
     };
   }
@@ -296,6 +305,9 @@ export class GameEngine {
       if (entity.active) entity.update(dt);
     }
 
+    // 外部 hook（物品拾取等）
+    this.onEntityUpdate?.(this.entities, player);
+
     // 敌人接触伤害
     if (player) {
       for (const entity of this.entities) {
@@ -325,6 +337,18 @@ export class GameEngine {
         if (this.input.isKeyPressed('KeyE') && entity.canInteract(player)) {
           this.onLevelTransition?.(entity.targetLevelId);
           break;
+        }
+      }
+    }
+
+    // 拉杆互动
+    if (player && this.input.isKeyPressed('KeyE') && this.gameState === 'playing') {
+      for (const entity of this.entities) {
+        if (entity instanceof Lever && entity.active && !entity.isActivated) {
+          if (entity.checkPlayerProximity(player)) {
+            entity.activate(this);
+            break;
+          }
         }
       }
     }

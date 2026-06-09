@@ -295,7 +295,7 @@ export class Boss extends Enemy {
     }
   }
 
-  private startPhaseTransition(newPhase: BossPhase): void {
+  startPhaseTransition(newPhase: BossPhase): void {
     this.isTransitioning = true;
     this.transitionTimer = this.transitionDuration;
     this.isInvincible = true;

@@ -95,6 +95,7 @@ export class AudioManager {
       case 'level-hub': return this.genBonfireMusic(sr); // Hub用篝火音乐
       case 'combat': return this.genCombatMusic(sr);
       case 'boss': return this.genBossMusic(sr);
+      case 'death': return this.genDeathMusic(sr);
       default: return null;
     }
   }
@@ -286,6 +287,47 @@ export class AudioManager {
       const env = 0.13;
       L[i] = s * env;
       R[i] = s * env * 0.94;
+    }
+    return buf;
+  }
+
+  // 死亡：低沉哀伤，A小调不协和，缓慢
+  private genDeathMusic(sr: number): AudioBuffer {
+    const dur = 20;
+    const len = sr * dur;
+    const buf = this.ctx!.createBuffer(2, len, sr);
+    const L = buf.getChannelData(0);
+    const R = buf.getChannelData(1);
+    // A小调低频和弦：Am - Dm - Em - Am（悲伤进行）
+    const chords = [
+      [55, 65.41, 82.41],      // Am (A2, C3, E3)
+      [55, 73.42, 87.31],      // Dm (A2, D3, F3)
+      [41.2, 61.74, 82.41],    // E (E2, B2, E3)
+      [55, 65.41, 77.78],      // Am (A2, C3, Eb3 - 小调降音)
+    ];
+    const chordDur = dur / 4;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const ci = Math.floor(t / chordDur) % 4;
+      const ct = t % chordDur;
+      // 缓慢淡入淡出
+      const env = Math.min(1, t * 0.5) * Math.min(1, (dur - t) * 0.5) * 0.12;
+      let s = 0;
+      for (const f of chords[ci]) {
+        s += Math.sin(2 * Math.PI * f * t) * 0.3;
+        // 微弱泛音增加空灵感
+        s += Math.sin(2 * Math.PI * f * 2 * t) * 0.05;
+      }
+      // 缓慢不协和震音（增四度 - "魔鬼音程"）
+      s += Math.sin(2 * Math.PI * 55 * t) * 0.1 * (1 + 0.2 * Math.sin(2 * Math.PI * 0.08 * t));
+      // 低沉心跳般的脉动
+      const heartbeat = 0.4;
+      const beatPhase = (t % (60 / heartbeat / 60 * 2)) / (60 / heartbeat / 60 * 2);
+      const beatEnv = beatPhase < 0.1 ? Math.sin(beatPhase * Math.PI / 0.1) * 0.15 : 0;
+      s += Math.sin(2 * Math.PI * 36 * t) * beatEnv;
+      // 空间感：左右声道微妙延迟
+      L[i] = s * env;
+      R[i] = s * env * 0.92 + Math.sin(2 * Math.PI * 44 * t) * 0.015 * env;
     }
     return buf;
   }

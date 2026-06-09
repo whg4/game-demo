@@ -15,13 +15,21 @@ import { setArmorDataCache, getArmorData } from './systems/equipment';
 import { setItemDataCache, InventorySystem, getItemData } from './systems/inventory';
 import { createDefaultQuests } from './systems/quest';
 import { setDialogDataCache } from './ui/dialog';
+import { setRingDataCache, RingSystem } from './systems/rings';
+import { getRingData } from './systems/rings';
 import { vec2Normalize, vec2Sub } from './utils/math';
 import type { Level } from './levels/level';
+import type { WeaponData } from './types';
+import type { ArmorData } from './types';
+import type { ItemData } from './types';
+import type { DialogData } from './types';
+import type { RingData } from './types';
 
 import weaponsData from './data/weapons.json';
 import armorData from './data/armor.json';
 import itemsData from './data/items.json';
 import dialogsData from './data/dialogs.json';
+import ringsData from './data/rings.json';
 
 async function main() {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -40,10 +48,11 @@ async function main() {
   const engine = new GameEngine(canvas);
   await engine.init();
 
-  setWeaponDataCache(weaponsData as any);
-  setArmorDataCache(armorData as any);
-  setItemDataCache(itemsData as any);
-  setDialogDataCache(dialogsData as any);
+  setWeaponDataCache(weaponsData as WeaponData[]);
+  setArmorDataCache(armorData as ArmorData[]);
+  setItemDataCache(itemsData as ItemData[]);
+  setDialogDataCache(dialogsData as DialogData[]);
+  setRingDataCache(ringsData as RingData[]);
 
   // 用户首次交互后恢复音频上下文
   canvas.addEventListener('click', () => engine.audio.resume(), { once: true });
@@ -80,6 +89,7 @@ async function main() {
 
       // 恢复存档数据
       engine.saveSystem.applySaveData(engine, saveData);
+      RingSystem.recalculateRingBonuses(player);
 
       // 注册当前关卡篝火到全局表
       for (const entity of engine.entities) {
@@ -169,6 +179,7 @@ async function main() {
     newPlayer.humanity = playerState.humanity;
     newPlayer.isHuman = playerState.isHuman;
     newPlayer.bloodstain = playerState.bloodstain;
+    RingSystem.recalculateRingBonuses(newPlayer);
     engine.addEntity(newPlayer);
 
     for (const entity of engine.entities) {
@@ -269,57 +280,65 @@ async function startNewGame(engine: GameEngine): Promise<void> {
 }
 
 function hookItemPickup(engine: GameEngine): void {
-  const origUpdate = engine['updatePlaying'].bind(engine);
-  engine['updatePlaying'] = function (dt: number, pl: any) {
-    origUpdate(dt, pl);
-    if (pl && !pl.isDead()) {
-      for (const entity of engine.entities) {
-        if (entity instanceof ItemDrop && entity.active) {
-          if (entity.distanceTo(pl) < 24) {
-            // 先检查是否是武器
-            const weaponData = getWeaponData(entity.itemId);
-            if (weaponData) {
-              // 优先装备到武器2，武器2非空则装备到武器1
-              let equipped = false;
-              if (!pl.equipment.weapon2) {
-                pl.equipment.weapon2 = entity.itemId;
-                equipped = true;
-              } else {
-                equipped = EquipmentSystem.equipWeapon(pl, entity.itemId, 'weapon1');
-              }
-              if (equipped) {
-                engine.audio.playSFX('pickup');
-                engine.screenHints.show(`获得并装备 ${weaponData.name}`, '#dda520');
-                entity.collect(pl);
-                engine.particles.emitSoulOrb(entity.position);
-              }
-              continue;
+  engine.onEntityUpdate = (entities, player) => {
+    if (!player || player.isDead()) return;
+    for (const entity of entities) {
+      if (entity instanceof ItemDrop && entity.active) {
+        if (entity.distanceTo(player) < 24) {
+          // 先检查是否是武器
+          const weaponData = getWeaponData(entity.itemId);
+          if (weaponData) {
+            let equipped = false;
+            if (!player.equipment.weapon2) {
+              player.equipment.weapon2 = entity.itemId;
+              equipped = true;
+            } else {
+              equipped = EquipmentSystem.equipWeapon(player, entity.itemId, 'weapon1');
             }
-
-            // 检查是否是防具
-            const armorData = getArmorData(entity.itemId);
-            if (armorData) {
-              const equipped = EquipmentSystem.equipArmor(pl, entity.itemId);
-              if (equipped) {
-                engine.audio.playSFX('pickup');
-                engine.screenHints.show(`获得并装备 ${armorData.name}`, '#dda520');
-                entity.collect(pl);
-                engine.particles.emitSoulOrb(entity.position);
-              } else {
-                engine.screenHints.show(`${armorData.name} 重量超限，无法装备`, '#cc4444');
-              }
-              continue;
-            }
-
-            // 普通物品
-            const added = InventorySystem.addItem(pl.inventory, entity.itemId, entity.quantity);
-            if (added) {
-              const data = getItemData(entity.itemId);
+            if (equipped) {
               engine.audio.playSFX('pickup');
-              engine.screenHints.show(`获得 ${data?.name ?? entity.itemId}${entity.quantity > 1 ? ' ×' + entity.quantity : ''}`, '#dda520');
-              entity.collect(pl);
+              engine.screenHints.show(`获得并装备 ${weaponData.name}`, '#dda520');
+              entity.collect(player);
               engine.particles.emitSoulOrb(entity.position);
             }
+            continue;
+          }
+
+          // 检查是否是防具
+          const armorData = getArmorData(entity.itemId);
+          if (armorData) {
+            const equipped = EquipmentSystem.equipArmor(player, entity.itemId);
+            if (equipped) {
+              engine.audio.playSFX('pickup');
+              engine.screenHints.show(`获得并装备 ${armorData.name}`, '#dda520');
+              entity.collect(player);
+              engine.particles.emitSoulOrb(entity.position);
+            } else {
+              engine.screenHints.show(`${armorData.name} 重量超限，无法装备`, '#cc4444');
+            }
+            continue;
+          }
+
+          // 检查是否是戒指
+          const ringData = getRingData(entity.itemId);
+          if (ringData) {
+            const slot = !player.equipment.ring1 ? 'ring1' : 'ring2';
+            RingSystem.equipRing(player, entity.itemId, slot);
+            engine.audio.playSFX('pickup');
+            engine.screenHints.show(`获得并装备 ${ringData.name}`, '#cc88ff');
+            entity.collect(player);
+            engine.particles.emitSoulOrb(entity.position);
+            continue;
+          }
+
+          // 普通物品
+          const added = InventorySystem.addItem(player.inventory, entity.itemId, entity.quantity);
+          if (added) {
+            const data = getItemData(entity.itemId);
+            engine.audio.playSFX('pickup');
+            engine.screenHints.show(`获得 ${data?.name ?? entity.itemId}${entity.quantity > 1 ? ' ×' + entity.quantity : ''}`, '#dda520');
+            entity.collect(player);
+            engine.particles.emitSoulOrb(entity.position);
           }
         }
       }
@@ -344,9 +363,11 @@ function hookEnemyEffects(enemy: Enemy, engine: GameEngine): void {
       if (isCrit) engine.camera.shake(6, 100);
     }
     if (this.isDead() && source instanceof Player) {
-      source.stats.heldSouls += this.soulsReward;
+      const soulBonus = 1 + (source._ringSoulBonus ?? 0);
+      const gainedSouls = Math.floor(this.soulsReward * soulBonus);
+      source.stats.heldSouls += gainedSouls;
       engine.particles.emitSoulOrb(this.position);
-      engine.screenHints.show(`击败 ${this.enemyData.name}，获得 ${this.soulsReward} 灵魂`, '#cc8822');
+      engine.screenHints.show(`击败 ${this.enemyData.name}，获得 ${gainedSouls} 灵魂`, '#cc8822');
       engine.questSystem.reportKill(this.enemyData.id);
       const drops = this.rollDrops();
       for (const drop of drops) {
@@ -363,8 +384,8 @@ function hookEnemyEffects(enemy: Enemy, engine: GameEngine): void {
 
 function hookBossEffects(boss: Boss, engine: GameEngine): void {
   // 阶段转换音效 + 屏幕闪光
-  const origStartPhase = (boss as any).startPhaseTransition.bind(boss);
-  (boss as any).startPhaseTransition = function (newPhase: any) {
+  const origStartPhase = boss.startPhaseTransition.bind(boss);
+  boss.startPhaseTransition = function (newPhase) {
     origStartPhase(newPhase);
     engine.audio.playSFX('boss-phase');
     engine.camera.shake(10, 500);
@@ -387,10 +408,12 @@ function hookBossEffects(boss: Boss, engine: GameEngine): void {
       engine.camera.shake(8, 120);
     }
     if (this.isDead() && source instanceof Player) {
-      source.stats.heldSouls += this.soulsReward;
+      const soulBonus = 1 + (source._ringSoulBonus ?? 0);
+      const gainedSouls = Math.floor(this.soulsReward * soulBonus);
+      source.stats.heldSouls += gainedSouls;
       engine.particles.emitSoulOrb(this.position);
       engine.audio.playSFX('levelup');
-      engine.screenHints.show(`击败了 Boss: ${this.enemyData.name}！获得 ${this.soulsReward} 灵魂`, '#ffcc44');
+      engine.screenHints.show(`击败了 Boss: ${this.enemyData.name}！获得 ${gainedSouls} 灵魂`, '#ffcc44');
       engine.questSystem.reportKill(this.enemyData.id);
     }
   };

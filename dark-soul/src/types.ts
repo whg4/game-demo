@@ -120,6 +120,18 @@ export interface ItemData {
   };
 }
 
+// ── 戒指数据结构 ──
+export interface RingData {
+  id: string;
+  name: string;
+  description: string;
+  bonus: Partial<Pick<PlayerStats, 'maxHP' | 'maxStamina' | 'maxEquipLoad' | 'strength' | 'dexterity' | 'intelligence' | 'faith'>> & {
+    defense?: number;
+    staminaRecovery?: number;
+    soulBonus?: number;
+  };
+}
+
 // ── 背包物品实例 ──
 export interface InventoryItem {
   itemId: string;

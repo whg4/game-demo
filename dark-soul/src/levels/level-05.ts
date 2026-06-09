@@ -89,6 +89,8 @@ export class Level05 extends Level {
     // 物品
     engine.addEntity(new ItemDrop({ x: 19 * 32 + 16, y: 12 * 32 + 16 }, 'titanite-shard', 5));
     engine.addEntity(new ItemDrop({ x: 20 * 32 + 16, y: 12 * 32 + 16 }, 'green-blossom', 3));
+    // 戒指掉落: 恩惠戒指
+    engine.addEntity(new ItemDrop({ x: 18 * 32 + 16, y: 12 * 32 + 16 }, 'favor-ring', 1));
 
     // ── 中庭区域 ──
     engine.addEntity(new Enemy({ x: 28 * 32 + 16, y: 15 * 32 + 16 }, knight, [

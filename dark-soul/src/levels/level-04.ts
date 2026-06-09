@@ -139,6 +139,8 @@ export class Level04 extends Level {
     // 物品
     engine.addEntity(new ItemDrop({ x: 17 * 32 + 16, y: 14 * 32 + 16 }, 'bone-shard', 5));
     engine.addEntity(new ItemDrop({ x: 18 * 32 + 16, y: 14 * 32 + 16 }, 'antidote', 3));
+    // 戒指掉落: 哈维尔戒指
+    engine.addEntity(new ItemDrop({ x: 16 * 32 + 16, y: 14 * 32 + 16 }, 'havels-ring', 1));
 
     // ── 深处走廊 ──
     engine.addEntity(new Enemy({ x: 22 * 32 + 16, y: 17 * 32 + 16 }, hollow, [
