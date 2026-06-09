@@ -508,6 +508,49 @@ export class InventoryUI {
         const rollType = EquipmentSystem.getRollType(ratio);
         const rollLabel = { fast: '快翻滚', medium: '中翻滚', slow: '慢翻滚', none: '无法翻滚' }[rollType];
         ctx.fillText(`装备重量: ${eqWeight.toFixed(1)} / ${maxLoad} (${rollLabel})`, detailX, infoY);
+        infoY += 16;
+
+        // 武器对比面板（双武器槽对比）
+        if (item.type === 'weapon' && player.equipment.weapon1 && player.equipment.weapon2) {
+          const w1 = getWeaponData(player.equipment.weapon1);
+          const w2 = getWeaponData(player.equipment.weapon2);
+          if (w1 && w2) {
+            const d1 = EquipmentSystem.getWeaponDamageWithReinforce(player, player.equipment.weapon1);
+            const d2 = EquipmentSystem.getWeaponDamageWithReinforce(player, player.equipment.weapon2);
+            const l1 = EquipmentSystem.getWeaponReinforceLevel(player, player.equipment.weapon1);
+            const l2 = EquipmentSystem.getWeaponReinforceLevel(player, player.equipment.weapon2);
+
+            ctx.fillStyle = '#aaa';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.fillText('── 武器对比 ──', detailX, infoY);
+            infoY += 18;
+
+            ctx.font = '11px sans-serif';
+            // 名称
+            ctx.fillStyle = '#cc8844';
+            ctx.fillText(`${w1.name}${l1 > 0 ? ' +' + l1 : ''}`, detailX, infoY);
+            ctx.fillStyle = '#888';
+            ctx.fillText('vs', detailX + detailW * 0.42, infoY);
+            ctx.fillStyle = '#4488cc';
+            ctx.fillText(`${w2.name}${l2 > 0 ? ' +' + l2 : ''}`, detailX + detailW * 0.5, infoY);
+            infoY += 16;
+
+            // 伤害对比
+            const diff = d2 - d1;
+            ctx.fillStyle = '#aaa';
+            ctx.fillText(`伤害: ${d1}`, detailX, infoY);
+            ctx.fillStyle = diff > 0 ? '#44cc44' : diff < 0 ? '#cc4444' : '#888';
+            ctx.fillText(`vs ${d2} (${diff >= 0 ? '+' : ''}${diff})`, detailX + detailW * 0.5, infoY);
+            infoY += 14;
+
+            // 重量对比
+            const wDiff = w2.weight - w1.weight;
+            ctx.fillStyle = '#aaa';
+            ctx.fillText(`重量: ${w1.weight}`, detailX, infoY);
+            ctx.fillStyle = wDiff < 0 ? '#44cc44' : wDiff > 0 ? '#cc4444' : '#888';
+            ctx.fillText(`vs ${w2.weight} (${wDiff >= 0 ? '+' : ''}${wDiff.toFixed(1)})`, detailX + detailW * 0.5, infoY);
+          }
+        }
       }
 
       // 操作按钮

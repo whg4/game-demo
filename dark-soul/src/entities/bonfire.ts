@@ -2,6 +2,7 @@ import { Entity } from './entity';
 import type { Player } from './player';
 import type { GameEngine } from '../core/engine';
 import type { Vector2 } from '../types';
+import { ArtGenerator } from '../effects/art-generator';
 
 export class Bonfire extends Entity {
   bonfireId: string;
@@ -38,23 +39,8 @@ export class Bonfire extends Entity {
     if (!this.active) return;
     const screen = camera.worldToScreen(this.position);
 
-    // 篝火底座
-    ctx.fillStyle = '#3a2a1a';
-    ctx.beginPath();
-    ctx.ellipse(screen.x, screen.y + 8, 16, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 木柴
-    ctx.strokeStyle = '#5a3a1a';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(screen.x - 10, screen.y + 4);
-    ctx.lineTo(screen.x + 10, screen.y - 4);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(screen.x + 10, screen.y + 4);
-    ctx.lineTo(screen.x - 10, screen.y - 4);
-    ctx.stroke();
+    // 篝火底座 + 木柴（程序化像素精灵）
+    ArtGenerator.drawBonfire(ctx, screen.x, screen.y, this.isActivated);
 
     // 火焰粒子
     for (const p of this.flameParticles) {

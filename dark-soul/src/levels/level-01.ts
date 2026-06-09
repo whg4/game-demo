@@ -8,6 +8,7 @@ import { Trap } from '../entities/trap';
 import { NPC } from '../entities/npc';
 import { Portal } from '../entities/portal';
 import { Lever, Gate } from '../entities/lever';
+import { SummonSign } from '../entities/summon';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -134,6 +135,14 @@ export class Level01 extends Level {
       { x: 32 * 32 + 16, y: 17 * 32 + 16 },
       { x: 35 * 32 + 16, y: 17 * 32 + 16 },
     ]));
+
+    // ── 召唤符（人形态下可见，可召唤NPC协战） ──
+    engine.addEntity(new SummonSign(
+      { x: 34 * 32 + 16, y: 20 * 32 + 16 },
+      'summon-01',
+      'hollow-soldier',
+      'ash-judge'
+    ));
 
     // ── Boss: 灰烬审判者 ──
     const boss = new Boss(

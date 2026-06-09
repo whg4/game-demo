@@ -1,4 +1,5 @@
 import { Entity } from './entity';
+import { ItemDrop } from './item-drop';
 import type { Vector2 } from '../types';
 import type { GameEngine } from '../core/engine';
 
@@ -44,7 +45,6 @@ export class HiddenWall extends Entity {
 
     // 掉落物品
     if (this.lootDrop) {
-      const { ItemDrop } = require('./item-drop');
       const drop = new ItemDrop(
         { x: this.position.x, y: this.position.y },
         this.lootDrop.itemId,

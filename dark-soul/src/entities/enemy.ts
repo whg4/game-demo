@@ -3,6 +3,7 @@ import { Player } from './player';
 import type { EnemyData, AIState, Vector2 } from '../types';
 import { vec2Normalize, vec2Sub } from '../utils/math';
 import { chance } from '../utils/random';
+import { ArtGenerator } from '../effects/art-generator';
 
 export class Enemy extends Entity {
   enemyData: EnemyData;
@@ -75,14 +76,8 @@ export class Enemy extends Entity {
       ctx.globalAlpha = 0.4;
     }
 
-    // 占位渲染
-    ctx.fillStyle = this.getPlaceholderColor();
-    ctx.fillRect(
-      screen.x - this.bounds.width / 2,
-      screen.y - this.bounds.height / 2,
-      this.bounds.width,
-      this.bounds.height
-    );
+    // 程序化像素精灵
+    ArtGenerator.drawEnemy(ctx, screen.x, screen.y, this.enemyData.id, this.aiState === 'combat');
 
     // 攻击范围指示
     if (this.isAttacking) {

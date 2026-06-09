@@ -3,6 +3,10 @@ import type { Player } from './player';
 import type { Camera } from '../core/camera';
 import type { Vector2 } from '../types';
 import { getItemData } from '../systems/inventory';
+import { getWeaponData } from '../systems/equipment';
+import { getArmorData } from '../systems/equipment';
+import { getRingData } from '../systems/rings';
+import { ArtGenerator } from '../effects/art-generator';
 
 export class ItemDrop extends Entity {
   itemId: string;
@@ -41,15 +45,16 @@ export class ItemDrop extends Entity {
     ctx.fillStyle = gradient;
     ctx.fillRect(screen.x - 20, screen.y + bobOffset - 20, 40, 40);
 
-    // 物品图标（占位）
+    // 物品图标（程序化像素精灵）
     const data = getItemData(this.itemId);
-    ctx.fillStyle = this.getItemColor(data?.type ?? 'consumable');
-    ctx.fillRect(screen.x - 6, screen.y + bobOffset - 6, 12, 12);
-
-    // 边框
-    ctx.strokeStyle = '#dda520';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(screen.x - 6, screen.y + bobOffset - 6, 12, 12);
+    const weaponData = getWeaponData(this.itemId);
+    const armorData = getArmorData(this.itemId);
+    const ringData = getRingData(this.itemId);
+    let itemType: string = data?.type ?? 'consumable';
+    if (weaponData) itemType = 'weapon';
+    else if (armorData) itemType = 'armor';
+    else if (ringData) itemType = 'ring';
+    ArtGenerator.drawItemDrop(ctx, screen.x, screen.y + bobOffset, itemType);
 
     // 数量
     if (this.quantity > 1) {

@@ -7,6 +7,7 @@ import { ItemDrop } from '../entities/item-drop';
 import { Trap } from '../entities/trap';
 import { NPC } from '../entities/npc';
 import { Portal } from '../entities/portal';
+import { HiddenWall } from '../entities/hidden-wall';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -156,6 +157,11 @@ export class Level03 extends Level {
 
     // 精英掉落
     engine.addEntity(new ItemDrop({ x: 30 * 32 + 16, y: 19 * 32 + 16 }, 'knight-chest', 1));
+
+    // ── 隐藏区域：暗墙（3次攻击揭示，内含戒指） ──
+    const hiddenWall = new HiddenWall({ x: 27 * 32 + 16, y: 15 * 32 + 16 }, 'hidden-cathedral-01', 3);
+    hiddenWall.lootDrop = { itemId: 'knight-ring', quantity: 1 };
+    engine.addEntity(hiddenWall);
 
     // ── 祭坛区 ──
     engine.addEntity(new Enemy({ x: 35 * 32 + 16, y: 22 * 32 + 16 }, priest, [

@@ -7,6 +7,7 @@ import { ItemDrop } from '../entities/item-drop';
 import { Trap } from '../entities/trap';
 import { NPC } from '../entities/npc';
 import { Portal } from '../entities/portal';
+import { HiddenWall } from '../entities/hidden-wall';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -176,6 +177,11 @@ export class Level04 extends Level {
     engine.addEntity(new ItemDrop({ x: 29 * 32 + 16, y: 26 * 32 + 16 }, 'soul-of-a-brave-warrior', 3));
     engine.addEntity(new ItemDrop({ x: 30 * 32 + 16, y: 26 * 32 + 16 }, 'titanite-shard', 5));
     engine.addEntity(new ItemDrop({ x: 31 * 32 + 16, y: 26 * 32 + 16 }, 'knight-boots', 1));
+
+    // ── 隐藏区域：暗墙（含珍贵戒指） ──
+    const hiddenWall = new HiddenWall({ x: 26 * 32 + 16, y: 24 * 32 + 16 }, 'hidden-catacombs-01', 3);
+    hiddenWall.lootDrop = { itemId: 'covetous-gold-ring', quantity: 1 };
+    engine.addEntity(hiddenWall);
 
     // ── Boss: 骷髅王 ──
     const boss = new Boss(

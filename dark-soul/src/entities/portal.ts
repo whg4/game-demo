@@ -2,6 +2,7 @@ import { Entity } from './entity';
 import type { Player } from './player';
 import type { Camera } from '../core/camera';
 import type { Vector2 } from '../types';
+import { ArtGenerator } from '../effects/art-generator';
 
 export class Portal extends Entity {
   targetLevelId: string;
@@ -94,12 +95,8 @@ export class Portal extends Entity {
     }
     ctx.globalAlpha = 1;
 
-    // 中心光圈
-    ctx.strokeStyle = `rgba(255,200,50,${0.4 + Math.sin(this.pulseTimer / 200) * 0.2})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(screen.x, screen.y - 8, 16, 10, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    // 中心光圈（程序化像素精灵）
+    ArtGenerator.drawPortal(ctx, screen.x, screen.y - 8);
 
     // 提示
     if (this.showPrompt) {

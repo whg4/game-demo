@@ -3,6 +3,7 @@ import { Enemy } from './enemy';
 import { HiddenWall } from './hidden-wall';
 import { getWeaponData } from '../systems/equipment';
 import { EquipmentSystem } from '../systems/equipment';
+import { ArtGenerator } from '../effects/art-generator';
 import type { Vector2, Direction, PlayerStats, EquipmentSlots, InventoryItem } from '../types';
 import type { GameEngine } from '../core/engine';
 import { vec2Normalize, directionToVector, vec2Add } from '../utils/math';
@@ -161,20 +162,14 @@ export class Player extends Entity {
       );
       ctx.restore();
     } else {
-      // 占位渲染：身体
-      ctx.fillStyle = '#4488ff';
-      ctx.fillRect(
-        screen.x - this.bounds.width / 2,
-        screen.y - this.bounds.height / 2,
-        this.bounds.width,
-        this.bounds.height
-      );
+      // 程序化像素精灵
+      ArtGenerator.drawPlayer(ctx, screen.x, screen.y, this.facing, this.isHuman);
 
       // 方向指示（小三角）
       const dir = directionToVector(this.facing);
-      ctx.fillStyle = '#88bbff';
+      ctx.fillStyle = 'rgba(136, 187, 255, 0.6)';
       ctx.beginPath();
-      ctx.arc(screen.x + dir.x * 14, screen.y + dir.y * 14, 4, 0, Math.PI * 2);
+      ctx.arc(screen.x + dir.x * 14, screen.y + dir.y * 14, 3, 0, Math.PI * 2);
       ctx.fill();
 
       // 攻击范围指示

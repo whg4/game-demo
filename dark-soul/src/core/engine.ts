@@ -34,6 +34,7 @@ import { QuestSystem } from '../systems/quest';
 import { Trap } from '../entities/trap';
 import { ItemDrop } from '../entities/item-drop';
 import { Lever, Gate } from '../entities/lever';
+import { SummonSign } from '../entities/summon';
 import type { Level } from '../levels/level';
 import type { GameState } from '../types';
 
@@ -347,6 +348,18 @@ export class GameEngine {
         if (entity instanceof Lever && entity.active && !entity.isActivated) {
           if (entity.checkPlayerProximity(player)) {
             entity.activate(this);
+            break;
+          }
+        }
+      }
+    }
+
+    // 召唤符互动（仅人形态）
+    if (player && player.isHuman && this.input.isKeyPressed('KeyE') && this.gameState === 'playing') {
+      for (const entity of this.entities) {
+        if (entity instanceof SummonSign && entity.active && !entity.isUsed) {
+          if (entity.checkPlayerProximity(player)) {
+            entity.summon(this, player);
             break;
           }
         }

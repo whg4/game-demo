@@ -3,6 +3,7 @@ import type { Player } from './player';
 import type { Camera } from '../core/camera';
 import type { Vector2, DialogData } from '../types';
 import { getDialogData } from '../ui/dialog';
+import { ArtGenerator } from '../effects/art-generator';
 
 export class NPC extends Entity {
   npcId: string;
@@ -39,20 +40,8 @@ export class NPC extends Entity {
     if (!this.active) return;
     const screen = camera.worldToScreen(this.position);
 
-    // 身体
-    ctx.fillStyle = '#886644';
-    ctx.fillRect(
-      screen.x - this.bounds.width / 2,
-      screen.y - this.bounds.height / 2,
-      this.bounds.width,
-      this.bounds.height
-    );
-
-    // 头部
-    ctx.fillStyle = '#aa8866';
-    ctx.beginPath();
-    ctx.arc(screen.x, screen.y - this.bounds.height / 2 - 6, 6, 0, Math.PI * 2);
-    ctx.fill();
+    // 身体（程序化像素精灵）
+    ArtGenerator.drawNPC(ctx, screen.x, screen.y);
 
     // 名字
     ctx.font = '11px sans-serif';

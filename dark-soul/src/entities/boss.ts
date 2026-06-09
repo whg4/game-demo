@@ -5,6 +5,7 @@ import type { GameEngine } from '../core/engine';
 import type { Camera } from '../core/camera';
 import { vec2Normalize, vec2Sub, vec2FromAngle } from '../utils/math';
 import { chance } from '../utils/random';
+import { ArtGenerator } from '../effects/art-generator';
 
 interface BossAbility {
   name: string;
@@ -226,14 +227,8 @@ export class Boss extends Enemy {
       ctx.globalAlpha = 0.4;
     }
 
-    // Boss身体（更大的占位矩形）
-    ctx.fillStyle = this.getPhaseColor();
-    ctx.fillRect(
-      screen.x - this.bounds.width / 2,
-      screen.y - this.bounds.height / 2,
-      this.bounds.width,
-      this.bounds.height
-    );
+    // Boss身体（程序化像素精灵）
+    ArtGenerator.drawBoss(ctx, screen.x, screen.y, this.bossId, this.currentPhase);
 
     // 阶段光环
     const auraColor = this.currentPhase === 1 ? 'rgba(100,50,0,0.1)'

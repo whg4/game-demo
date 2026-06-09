@@ -1,5 +1,6 @@
 import type { Vector2, Rect } from '../types';
 import type { Camera } from '../core/camera';
+import { ArtGenerator } from '../effects/art-generator';
 
 interface TileLayer {
   name: string;
@@ -124,12 +125,12 @@ export class Tilemap {
         const tileId = layer.data[row * layer.width + col];
         if (tileId < 0) continue;
 
-        ctx.fillStyle = this.getTileColor(tileId);
-        ctx.fillRect(
+        ArtGenerator.drawTile(
+          ctx as unknown as CanvasRenderingContext2D,
           col * this.tileWidth,
           row * this.tileHeight,
-          this.tileWidth,
-          this.tileHeight
+          tileId,
+          this.tileWidth
         );
       }
     }
@@ -161,9 +162,8 @@ export class Tilemap {
             this.tileWidth, this.tileHeight
           );
         } else {
-          // 无精灵图时用颜色区分
-          ctx.fillStyle = this.getTileColor(tileId);
-          ctx.fillRect(screenX, screenY, this.tileWidth, this.tileHeight);
+          // 程序化像素瓦片
+          ArtGenerator.drawTile(ctx, screenX, screenY, tileId, this.tileWidth);
         }
       }
     }
