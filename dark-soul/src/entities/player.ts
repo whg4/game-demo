@@ -225,6 +225,13 @@ export class Player extends Entity {
     if (input.isKeyDown('KeyA') || input.isKeyDown('ArrowLeft')) dx = -1;
     if (input.isKeyDown('KeyD') || input.isKeyDown('ArrowRight')) dx = 1;
 
+    // 触屏摇杆输入
+    const touch = this.engine.touchControls;
+    if (touch.isActive && (Math.abs(touch.moveX) > 0.2 || Math.abs(touch.moveY) > 0.2)) {
+      dx = touch.moveX;
+      dy = touch.moveY;
+    }
+
     if (dx === 0 && dy === 0) {
       this.state = 'idle';
       return;
@@ -257,23 +264,27 @@ export class Player extends Entity {
 
     if (this.isExhausted) return;
 
+    const touch = this.engine.touchControls;
+
     // 轻攻击
-    if (input.isKeyPressed('KeyJ') || input.isMousePressed(0)) {
+    if (input.isKeyPressed('KeyJ') || input.isMousePressed(0) || touch.attackPressed) {
       this.lightAttack();
+      if (touch.attackPressed) touch.attackPressed = false; // 消费触屏输入
     }
 
-    // 重攻击
+    // 重攻击（触屏暂不支持重攻击，使用攻击代替）
     if (input.isKeyPressed('KeyK') || input.isMousePressed(2)) {
       this.heavyAttack();
     }
 
     // 闪避
-    if (input.isKeyPressed('Space')) {
+    if (input.isKeyPressed('Space') || touch.dodgePressed) {
       this.dodge();
+      if (touch.dodgePressed) touch.dodgePressed = false;
     }
 
     // 格挡
-    if (input.isKeyDown('KeyL') || input.isKeyDown('ShiftLeft')) {
+    if (input.isKeyDown('KeyL') || input.isKeyDown('ShiftLeft') || touch.blockPressed) {
       this.startBlock();
     } else {
       this.stopBlock();

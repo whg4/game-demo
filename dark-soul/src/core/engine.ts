@@ -21,6 +21,7 @@ import { PauseMenu } from '../ui/pause-menu';
 import { SaveSlotUI } from '../ui/save-slot-ui';
 import { Minimap } from '../ui/minimap';
 import { ScreenHintSystem } from '../ui/screen-hints';
+import { TouchControls } from '../ui/touch-controls';
 import { ParticleSystem } from '../effects/particle';
 import { DamageNumberSystem } from '../effects/damage-number';
 import { ScreenEffects } from '../effects/screen-effects';
@@ -59,6 +60,7 @@ export class GameEngine {
   readonly saveSlotUI: SaveSlotUI;
   readonly minimap: Minimap;
   readonly screenHints: ScreenHintSystem;
+  readonly touchControls: TouchControls;
   readonly particles: ParticleSystem;
   readonly damageNumbers: DamageNumberSystem;
   readonly screenEffects: ScreenEffects;
@@ -109,6 +111,7 @@ export class GameEngine {
     this.saveSlotUI = new SaveSlotUI(this.saveSystem);
     this.minimap = new Minimap();
     this.screenHints = new ScreenHintSystem();
+    this.touchControls = new TouchControls(canvas);
     this.particles = new ParticleSystem();
     this.damageNumbers = new DamageNumberSystem();
     this.screenEffects = new ScreenEffects();
@@ -267,7 +270,8 @@ export class GameEngine {
     for (const entity of this.entities) {
       if (entity instanceof NPC && entity.active && player) {
         entity.checkPlayerProximity(player);
-        if (this.input.isKeyPressed('KeyE') && entity.canInteract(player)) {
+        if ((this.input.isKeyPressed('KeyE') || this.touchControls.interactPressed) && entity.canInteract(player)) {
+          if (this.touchControls.interactPressed) this.touchControls.interactPressed = false;
           this.dialogSystem.startDialog(entity.dialogId);
           this.gameState = 'dialog';
           break;
@@ -483,6 +487,11 @@ export class GameEngine {
     }
     if (this.pauseMenu.isActive) {
       this.pauseMenu.render(ctx, w, h);
+    }
+
+    // 移动端触屏控件
+    if (this.gameState === 'playing') {
+      this.touchControls.render(ctx);
     }
   }
 
