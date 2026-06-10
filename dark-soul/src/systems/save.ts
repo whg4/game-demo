@@ -3,6 +3,8 @@ import type { GameEngine } from '../core/engine';
 import { Player } from '../entities/player';
 import { Bonfire } from '../entities/bonfire';
 import { Lever, Gate } from '../entities/lever';
+import { HiddenWall } from '../entities/hidden-wall';
+import { SummonSign } from '../entities/summon';
 
 export class SaveSystem {
   private storageKey = 'dark-souls-web-save';
@@ -95,6 +97,12 @@ export class SaveSystem {
       unlockedShortcuts: engine.entities
         .filter((e): e is Lever => e instanceof Lever && e.isActivated)
         .map((l) => l.leverId),
+      revealedWalls: engine.entities
+        .filter((e): e is HiddenWall => e instanceof HiddenWall && e.isRevealed)
+        .map((w) => w.wallId),
+      usedSummons: engine.entities
+        .filter((e): e is SummonSign => e instanceof SummonSign && e.isUsed)
+        .map((s) => s.signId),
       bloodstain: player.bloodstain
         ? { position: { ...player.bloodstain.position }, souls: player.bloodstain.souls, levelId }
         : null,
@@ -152,6 +160,24 @@ export class SaveSystem {
               break;
             }
           }
+        }
+      }
+    }
+
+    // 恢复隐藏墙状态
+    if (data.revealedWalls) {
+      for (const entity of engine.entities) {
+        if (entity instanceof HiddenWall && data.revealedWalls.includes(entity.wallId)) {
+          entity.setRevealedState(true);
+        }
+      }
+    }
+
+    // 恢复召唤符状态
+    if (data.usedSummons) {
+      for (const entity of engine.entities) {
+        if (entity instanceof SummonSign && data.usedSummons.includes(entity.signId)) {
+          entity.setUsedState(true);
         }
       }
     }

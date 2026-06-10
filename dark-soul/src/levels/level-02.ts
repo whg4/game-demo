@@ -8,6 +8,8 @@ import { ItemDrop } from '../entities/item-drop';
 import { Trap } from '../entities/trap';
 import { Portal } from '../entities/portal';
 import { Lever, Gate } from '../entities/lever';
+import { HiddenWall } from '../entities/hidden-wall';
+import { SummonSign } from '../entities/summon';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -189,6 +191,17 @@ export class Level02 extends Level {
     // ── 捷径：拉杆开门 ──
     engine.addEntity(new Gate({ x: 35 * 32 + 16, y: 20 * 32 + 16 }, 'gate-02'));
     engine.addEntity(new Lever({ x: 43 * 32 + 16, y: 27 * 32 + 16 }, 'lever-02', 'gate-02'));
+
+    // ── 隐藏墙（攻击破坏，掉落绿花草） ──
+    const hw = new HiddenWall({ x: 38 * 32 + 16, y: 22 * 32 + 16 }, 'hidden-02-01', 3);
+    hw.lootDrop = { itemId: 'green-blossom', quantity: 2 };
+    engine.addEntity(hw);
+
+    // ── NPC召唤符（人形态下可见） ──
+    engine.addEntity(new SummonSign(
+      { x: 43 * 32 + 16, y: 28 * 32 + 16 },
+      'summon-02', 'black-knight', 'crystal-sage'
+    ));
 
     // ── Boss: 结晶老者 ──
     const boss = new Boss(

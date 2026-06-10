@@ -198,6 +198,8 @@ export interface SaveData {
   defeatedEnemies: string[];
   openedChests: string[];
   unlockedShortcuts: string[];
+  revealedWalls?: string[];
+  usedSummons?: string[];
   bloodstain: {
     position: Vector2;
     souls: number;

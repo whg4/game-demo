@@ -9,6 +9,7 @@ import { NPC } from '../entities/npc';
 import { Portal } from '../entities/portal';
 import { Lever, Gate } from '../entities/lever';
 import { SummonSign } from '../entities/summon';
+import { HiddenWall } from '../entities/hidden-wall';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -130,6 +131,11 @@ export class Level01 extends Level {
     // 戒指掉落: 生命戒指
     engine.addEntity(new ItemDrop({ x: 28 * 32 + 16, y: 13 * 32 + 16 }, 'life-ring', 1));
 
+    // ── 隐藏墙（攻击破坏，掉落楔形石碎片） ──
+    const hw = new HiddenWall({ x: 28 * 32 + 16, y: 14 * 32 + 16 }, 'hidden-01-01', 3);
+    hw.lootDrop = { itemId: 'titanite-shard', quantity: 3 };
+    engine.addEntity(hw);
+
     // ── Boss房间前哨兵 ──
     engine.addEntity(new Enemy({ x: 33 * 32 + 16, y: 17 * 32 + 16 }, soldier, [
       { x: 32 * 32 + 16, y: 17 * 32 + 16 },
@@ -140,7 +146,7 @@ export class Level01 extends Level {
     engine.addEntity(new SummonSign(
       { x: 34 * 32 + 16, y: 20 * 32 + 16 },
       'summon-01',
-      'hollow-soldier',
+      'black-knight',
       'ash-judge'
     ));
 

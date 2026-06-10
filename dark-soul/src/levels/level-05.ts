@@ -7,6 +7,9 @@ import { ItemDrop } from '../entities/item-drop';
 import { Trap } from '../entities/trap';
 import { NPC } from '../entities/npc';
 import { Portal } from '../entities/portal';
+import { Lever, Gate } from '../entities/lever';
+import { HiddenWall } from '../entities/hidden-wall';
+import { SummonSign } from '../entities/summon';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -159,6 +162,25 @@ export class Level05 extends Level {
     // 物品
     engine.addEntity(new ItemDrop({ x: 59 * 32 + 16, y: 40 * 32 + 16 }, 'divine-blessing', 2));
     engine.addEntity(new ItemDrop({ x: 60 * 32 + 16, y: 40 * 32 + 16 }, 'titanite-shard', 10));
+
+    // ── 捷径：拉杆开门 ──
+    engine.addEntity(new Gate({ x: 35 * 32 + 16, y: 25 * 32 + 16 }, 'gate-05'));
+    engine.addEntity(new Lever({ x: 55 * 32 + 16, y: 35 * 32 + 16 }, 'lever-05', 'gate-05'));
+
+    // ── 隐藏墙 ──
+    const hw1 = new HiddenWall({ x: 30 * 32 + 16, y: 20 * 32 + 16 }, 'hidden-castle-01', 4);
+    hw1.lootDrop = { itemId: 'knight-ring', quantity: 1 };
+    engine.addEntity(hw1);
+
+    const hw2 = new HiddenWall({ x: 50 * 32 + 16, y: 30 * 32 + 16 }, 'hidden-castle-02', 4);
+    hw2.lootDrop = { itemId: 'divine-blessing', quantity: 1 };
+    engine.addEntity(hw2);
+
+    // ── NPC召唤符（人形态下可见） ──
+    engine.addEntity(new SummonSign(
+      { x: 60 * 32 + 16, y: 42 * 32 + 16 },
+      'summon-05', 'demon', 'twin-princes'
+    ));
 
     // ── 最终 Boss: 双王子 ──
     const boss = new Boss(

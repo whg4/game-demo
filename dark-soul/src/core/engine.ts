@@ -354,12 +354,36 @@ export class GameEngine {
       }
     }
 
+    // 拉杆接近提示
+    if (player && this.gameState === 'playing') {
+      for (const entity of this.entities) {
+        if (entity instanceof Lever && entity.active && !entity.isActivated) {
+          if (entity.checkPlayerProximity(player)) {
+            this.screenHints.show('按 E 拉动机关', '#ffcc44');
+            break;
+          }
+        }
+      }
+    }
+
     // 召唤符互动（仅人形态）
     if (player && player.isHuman && this.input.isKeyPressed('KeyE') && this.gameState === 'playing') {
       for (const entity of this.entities) {
         if (entity instanceof SummonSign && entity.active && !entity.isUsed) {
           if (entity.checkPlayerProximity(player)) {
             entity.summon(this, player);
+            break;
+          }
+        }
+      }
+    }
+
+    // 召唤符接近提示（仅人形态）
+    if (player && player.isHuman && this.gameState === 'playing') {
+      for (const entity of this.entities) {
+        if (entity instanceof SummonSign && entity.active && !entity.isUsed) {
+          if (entity.checkPlayerProximity(player)) {
+            this.screenHints.show('按 E 召唤白灵', '#aaccff');
             break;
           }
         }

@@ -25,6 +25,13 @@ export class SummonSign extends Entity {
     this.bounds = { x: -12, y: -12, width: 24, height: 24 };
   }
 
+  setUsedState(used: boolean): void {
+    if (used) {
+      this.isUsed = true;
+      this.active = false;
+    }
+  }
+
   /** 仅在人形态下可见 */
   checkPlayerProximity(player: Entity): boolean {
     return this.distanceTo(player) < this.interactRange;

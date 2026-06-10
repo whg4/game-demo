@@ -8,6 +8,8 @@ import { Trap } from '../entities/trap';
 import { NPC } from '../entities/npc';
 import { Portal } from '../entities/portal';
 import { HiddenWall } from '../entities/hidden-wall';
+import { Lever, Gate } from '../entities/lever';
+import { SummonSign } from '../entities/summon';
 import type { GameEngine } from '../core/engine';
 import type { EnemyData } from '../types';
 import enemiesData from '../data/enemies.json';
@@ -182,6 +184,16 @@ export class Level04 extends Level {
     const hiddenWall = new HiddenWall({ x: 26 * 32 + 16, y: 24 * 32 + 16 }, 'hidden-catacombs-01', 3);
     hiddenWall.lootDrop = { itemId: 'covetous-gold-ring', quantity: 1 };
     engine.addEntity(hiddenWall);
+
+    // ── 捷径：拉杆开门 ──
+    engine.addEntity(new Gate({ x: 18 * 32 + 16, y: 15 * 32 + 16 }, 'gate-04'));
+    engine.addEntity(new Lever({ x: 30 * 32 + 16, y: 25 * 32 + 16 }, 'lever-04', 'gate-04'));
+
+    // ── NPC召唤符（人形态下可见） ──
+    engine.addEntity(new SummonSign(
+      { x: 30 * 32 + 16, y: 27 * 32 + 16 },
+      'summon-04', 'gargoyle', 'skeleton-lord'
+    ));
 
     // ── Boss: 骷髅王 ──
     const boss = new Boss(
