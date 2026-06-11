@@ -41,6 +41,7 @@ export class InventoryUI {
   onWeaponEquipped: ((weaponId: string, slot: 'weapon1' | 'weapon2') => void) | null = null;
   onArmorEquipped: ((armorId: string) => void) | null = null;
   onUnequipped: ((slot: keyof EquipmentSlots) => void) | null = null;
+  onRingEquipped: ((ringId: string, slot: 'ring1' | 'ring2') => void) | null = null;
 
   open(): void {
     this.isActive = true;
@@ -120,6 +121,10 @@ export class InventoryUI {
     if (item.source === 'equipment') {
       return ['卸下'];
     }
+    // 未装备的武器/防具/戒指可以装备
+    if (item.type === 'weapon' || item.type === 'armor' || item.type === 'ring') {
+      return ['装备', '丢弃'];
+    }
     // 消耗品和灵魂可以使用
     if (item.type === 'consumable' || item.type === 'soul' || item.type === 'humanity') {
       return ['使用', '丢弃'];
@@ -143,9 +148,35 @@ export class InventoryUI {
       this.onItemDiscarded?.(item.id);
     } else if (action === '卸下' && item.equipmentSlot) {
       this.onUnequipped?.(item.equipmentSlot);
+    } else if (action === '装备') {
+      this.equipItem(player, item);
     }
 
     this.viewMode = 'list';
+  }
+
+  private equipItem(player: Player, item: DisplayItem): void {
+    if (item.type === 'weapon') {
+      const slot = !player.equipment.weapon1 ? 'weapon1' : !player.equipment.weapon2 ? 'weapon2' : 'weapon1';
+      this.onWeaponEquipped?.(item.id, slot);
+    } else if (item.type === 'armor') {
+      this.onArmorEquipped?.(item.id);
+    } else if (item.type === 'ring') {
+      const slot = !player.equipment.ring1 ? 'ring1' : !player.equipment.ring2 ? 'ring2' : 'ring1';
+      this.onRingEquipped?.(item.id, slot);
+    }
+    // 从背包中移除已装备的物品
+    if (item.source === 'inventory') {
+      const invIdx = player.inventory.findIndex(i => i.itemId === item.id);
+      if (invIdx !== -1) {
+        const inv = player.inventory[invIdx];
+        if (inv.quantity > 1) {
+          inv.quantity--;
+        } else {
+          player.inventory.splice(invIdx, 1);
+        }
+      }
+    }
   }
 
   // ── 构建统一显示列表 ──
@@ -158,17 +189,17 @@ export class InventoryUI {
   private buildDisplayItems(player: Player): DisplayItem[] {
     const cat = this.selectedCategory;
 
-    // 武器分类：显示已装备的武器
+    // 武器分类：已装备 + 背包中可装备的
     if (cat === 1) {
-      return this.getEquippedWeapons(player);
+      return [...this.getEquippedWeapons(player), ...this.getInventoryWeapons(player)];
     }
-    // 防具分类：显示已装备的防具
+    // 防具分类：已装备 + 背包中可装备的
     if (cat === 2) {
-      return this.getEquippedArmor(player);
+      return [...this.getEquippedArmor(player), ...this.getInventoryArmor(player)];
     }
-    // 戒指分类：显示已装备的戒指
+    // 戒指分类：已装备 + 背包中可装备的
     if (cat === 3) {
-      return this.getEquippedRings(player);
+      return [...this.getEquippedRings(player), ...this.getInventoryRings(player)];
     }
 
     // 消耗品/材料/关键物品：从 player.inventory 过滤
@@ -287,6 +318,77 @@ export class InventoryUI {
       });
     }
     return result;
+  }
+
+  private getInventoryWeapons(player: Player): DisplayItem[] {
+    const equippedIds = new Set([player.equipment.weapon1, player.equipment.weapon2].filter(Boolean));
+    return player.inventory
+      .filter(inv => {
+        if (equippedIds.has(inv.itemId)) return false;
+        const data = getWeaponData(inv.itemId);
+        return !!data;
+      })
+      .map(inv => {
+        const data = getWeaponData(inv.itemId)!;
+        const level = EquipmentSystem.getWeaponReinforceLevel(player, inv.itemId);
+        return {
+          id: inv.itemId,
+          name: level > 0 ? `${data.name} +${level}` : data.name,
+          type: 'weapon',
+          description: data.description,
+          source: 'inventory' as const,
+          quantity: inv.quantity,
+          damage: EquipmentSystem.getWeaponDamageWithReinforce(player, inv.itemId),
+          weight: data.weight,
+          scaling: data.scaling,
+        };
+      });
+  }
+
+  private getInventoryArmor(player: Player): DisplayItem[] {
+    const equippedIds = new Set(
+      ['helmet', 'chest', 'gloves', 'boots'].map(s => player.equipment[s as keyof EquipmentSlots]).filter(Boolean)
+    );
+    return player.inventory
+      .filter(inv => {
+        if (equippedIds.has(inv.itemId)) return false;
+        const data = getArmorData(inv.itemId);
+        return !!data;
+      })
+      .map(inv => {
+        const data = getArmorData(inv.itemId)!;
+        return {
+          id: inv.itemId,
+          name: data.name,
+          type: 'armor',
+          description: data.description,
+          source: 'inventory' as const,
+          quantity: inv.quantity,
+          defense: data.defense,
+          weight: data.weight,
+        };
+      });
+  }
+
+  private getInventoryRings(player: Player): DisplayItem[] {
+    const equippedIds = new Set([player.equipment.ring1, player.equipment.ring2].filter(Boolean));
+    return player.inventory
+      .filter(inv => {
+        if (equippedIds.has(inv.itemId)) return false;
+        const data = getRingData(inv.itemId);
+        return !!data;
+      })
+      .map(inv => {
+        const data = getRingData(inv.itemId)!;
+        return {
+          id: inv.itemId,
+          name: data.name,
+          type: 'ring',
+          description: data.description,
+          source: 'inventory' as const,
+          quantity: inv.quantity,
+        };
+      });
   }
 
   // ── 渲染 ──
@@ -470,7 +572,7 @@ export class InventoryUI {
       }
 
       // 戒指属性
-      if (item.type === 'ring' && item.source === 'equipment') {
+      if (item.type === 'ring') {
         const ringData = getRingData(item.id);
         if (ringData) {
           ctx.fillStyle = '#cc88ff';
@@ -495,6 +597,11 @@ export class InventoryUI {
             infoY += 16;
           }
         }
+      }
+
+      // 装备对比面板（未装备的武器/防具/戒指 vs 当前已装备的）
+      if (item.source === 'inventory') {
+        infoY = this.renderComparisonPanel(ctx, player, item, detailX, infoY, detailW);
       }
 
       // 装备重量信息
@@ -587,6 +694,107 @@ export class InventoryUI {
   }
 
   // ── 辅助方法 ──
+
+  private renderComparisonPanel(
+    ctx: CanvasRenderingContext2D, player: Player, item: DisplayItem,
+    x: number, y: number, w: number
+  ): number {
+    const bonusLabels: Record<string, string> = {
+      maxHP: '最大HP', maxStamina: '最大体力', maxEquipLoad: '最大装备重量',
+      strength: '力量', dexterity: '敏捷', intelligence: '智力', faith: '信仰',
+      defense: '防御力', staminaRecovery: '体力恢复', soulBonus: '灵魂获取',
+    };
+
+    if (item.type === 'weapon') {
+      const currentId = player.equipment.weapon1;
+      if (!currentId) return y;
+      const current = getWeaponData(currentId);
+      if (!current) return y;
+      const curDmg = EquipmentSystem.getWeaponDamageWithReinforce(player, currentId);
+
+      ctx.fillStyle = '#aaa';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('── 对比当前武器 ──', x, y);
+      y += 18;
+      ctx.font = '11px sans-serif';
+
+      // 伤害对比
+      const dmgDiff = (item.damage ?? 0) - curDmg;
+      ctx.fillStyle = '#aaa';
+      ctx.fillText(`伤害: ${curDmg}`, x, y);
+      ctx.fillStyle = dmgDiff > 0 ? '#44cc44' : dmgDiff < 0 ? '#cc4444' : '#888';
+      ctx.fillText(`→ ${item.damage} (${dmgDiff >= 0 ? '+' : ''}${dmgDiff})`, x + w * 0.45, y);
+      y += 14;
+
+      // 重量对比
+      const wDiff = (item.weight ?? 0) - current.weight;
+      ctx.fillStyle = '#aaa';
+      ctx.fillText(`重量: ${current.weight}`, x, y);
+      ctx.fillStyle = wDiff < 0 ? '#44cc44' : wDiff > 0 ? '#cc4444' : '#888';
+      ctx.fillText(`→ ${item.weight} (${wDiff >= 0 ? '+' : ''}${wDiff.toFixed(1)})`, x + w * 0.45, y);
+      y += 6;
+    } else if (item.type === 'armor') {
+      const armorData = getArmorData(item.id);
+      if (!armorData) return y;
+      const currentId = player.equipment[armorData.slot];
+      if (!currentId) return y;
+      const current = getArmorData(currentId);
+      if (!current) return y;
+
+      ctx.fillStyle = '#aaa';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('── 对比当前防具 ──', x, y);
+      y += 18;
+      ctx.font = '11px sans-serif';
+
+      // 防御对比
+      const defDiff = (item.defense ?? 0) - current.defense;
+      ctx.fillStyle = '#aaa';
+      ctx.fillText(`防御: ${current.defense}`, x, y);
+      ctx.fillStyle = defDiff > 0 ? '#44cc44' : defDiff < 0 ? '#cc4444' : '#888';
+      ctx.fillText(`→ ${item.defense} (${defDiff >= 0 ? '+' : ''}${defDiff})`, x + w * 0.45, y);
+      y += 14;
+
+      // 重量对比
+      const wDiff = (item.weight ?? 0) - current.weight;
+      ctx.fillStyle = '#aaa';
+      ctx.fillText(`重量: ${current.weight}`, x, y);
+      ctx.fillStyle = wDiff < 0 ? '#44cc44' : wDiff > 0 ? '#cc4444' : '#888';
+      ctx.fillText(`→ ${item.weight} (${wDiff >= 0 ? '+' : ''}${wDiff.toFixed(1)})`, x + w * 0.45, y);
+      y += 6;
+    } else if (item.type === 'ring') {
+      const currentId = player.equipment.ring1;
+      if (!currentId) return y;
+      const currentRing = getRingData(currentId);
+      const newRing = getRingData(item.id);
+      if (!currentRing || !newRing) return y;
+
+      ctx.fillStyle = '#aaa';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('── 对比当前戒指 ──', x, y);
+      y += 18;
+      ctx.font = '11px sans-serif';
+
+      // 显示新戒指有而当前没有的加成，或数值更高的加成
+      const allKeys = new Set([...Object.keys(newRing.bonus), ...Object.keys(currentRing.bonus)]);
+      for (const key of allKeys) {
+        const label = bonusLabels[key] ?? key;
+        const curVal = (currentRing.bonus as Record<string, number>)[key] ?? 0;
+        const newVal = (newRing.bonus as Record<string, number>)[key] ?? 0;
+        const diff = newVal - curVal;
+        if (diff === 0) continue;
+        ctx.fillStyle = '#aaa';
+        const curDisplay = key === 'soulBonus' ? `${(curVal * 100).toFixed(0)}%` : `${curVal}`;
+        const newDisplay = key === 'soulBonus' ? `${(newVal * 100).toFixed(0)}%` : `${newVal}`;
+        ctx.fillText(`${label}: ${curDisplay}`, x, y);
+        ctx.fillStyle = diff > 0 ? '#44cc44' : '#cc4444';
+        ctx.fillText(`→ ${newDisplay}`, x + w * 0.45, y);
+        y += 14;
+      }
+      y += 6;
+    }
+    return y;
+  }
 
   private getTypeColor(type: string, source: string): string {
     if (source === 'equipment') return type === 'ring' ? '#cc88ff' : '#4488cc';

@@ -83,6 +83,9 @@ export class GameEngine {
   private entitiesToAdd: Entity[] = [];
   private entitiesToRemove: Entity[] = [];
 
+  /** 召唤确认：第一次按E设置，第二次按E确认 */
+  private pendingSummon: SummonSign | null = null;
+
   private lastTimestamp: number = 0;
   private deltaTime: number = 0;
   private fixedTimeStep: number = 1000 / 60;
@@ -196,6 +199,32 @@ export class GameEngine {
         EquipmentSystem.unequip(player, slot);
       }
       this.screenHints.show('已卸下装备', '#888');
+    };
+    this.inventoryUI.onWeaponEquipped = (weaponId, slot) => {
+      const player = this.getPlayer() as Player | null;
+      if (!player) return;
+      const success = EquipmentSystem.equipWeapon(player, weaponId, slot);
+      if (success) {
+        this.screenHints.show('已装备武器', '#4488cc');
+      } else {
+        this.screenHints.show('装备重量超限', '#cc4444');
+      }
+    };
+    this.inventoryUI.onArmorEquipped = (armorId) => {
+      const player = this.getPlayer() as Player | null;
+      if (!player) return;
+      const success = EquipmentSystem.equipArmor(player, armorId);
+      if (success) {
+        this.screenHints.show('已装备防具', '#4488cc');
+      } else {
+        this.screenHints.show('装备重量超限', '#cc4444');
+      }
+    };
+    this.inventoryUI.onRingEquipped = (ringId, slot) => {
+      const player = this.getPlayer() as Player | null;
+      if (!player) return;
+      RingSystem.equipRing(player, ringId, slot);
+      this.screenHints.show('已装备戒指', '#cc88ff');
     };
   }
 
@@ -366,13 +395,26 @@ export class GameEngine {
       }
     }
 
-    // 召唤符互动（仅人形态）
+    // 召唤符互动（仅人形态）— 需要两次确认
     if (player && player.isHuman && this.input.isKeyPressed('KeyE') && this.gameState === 'playing') {
-      for (const entity of this.entities) {
-        if (entity instanceof SummonSign && entity.active && !entity.isUsed) {
-          if (entity.checkPlayerProximity(player)) {
-            entity.summon(this, player);
-            break;
+      // 第二次按 E：确认召唤
+      if (this.pendingSummon && this.pendingSummon.active && !this.pendingSummon.isUsed) {
+        if (this.pendingSummon.checkPlayerProximity(player)) {
+          this.pendingSummon.summon(this, player);
+          this.pendingSummon = null;
+        } else {
+          this.pendingSummon = null;
+        }
+      } else {
+        // 第一次按 E：设置待确认
+        this.pendingSummon = null;
+        for (const entity of this.entities) {
+          if (entity instanceof SummonSign && entity.active && !entity.isUsed) {
+            if (entity.checkPlayerProximity(player)) {
+              this.pendingSummon = entity;
+              this.screenHints.show('再次按 E 确认召唤白灵', '#aaccff');
+              break;
+            }
           }
         }
       }
@@ -380,10 +422,18 @@ export class GameEngine {
 
     // 召唤符接近提示（仅人形态）
     if (player && player.isHuman && this.gameState === 'playing') {
+      // 如果有待确认的召唤且玩家走远，清除
+      if (this.pendingSummon && !this.pendingSummon.checkPlayerProximity(player)) {
+        this.pendingSummon = null;
+      }
       for (const entity of this.entities) {
         if (entity instanceof SummonSign && entity.active && !entity.isUsed) {
           if (entity.checkPlayerProximity(player)) {
-            this.screenHints.show('按 E 召唤白灵', '#aaccff');
+            if (this.pendingSummon === entity) {
+              this.screenHints.show('按 E 确认召唤', '#aaccff');
+            } else {
+              this.screenHints.show('按 E 召唤白灵', '#aaccff');
+            }
             break;
           }
         }
