@@ -3,60 +3,92 @@
     "id": "life-ring",
     "name": "生命戒指",
     "description": "增加最大HP 100点",
-    "bonus": { "maxHP": 100 }
+    "bonus": {
+      "maxHP": 100
+    },
+    "price": 2000
   },
   {
     "id": "chloranthy-ring",
     "name": "绿花戒指",
     "description": "提升体力恢复速度",
-    "bonus": { "staminaRecovery": 5 }
+    "bonus": {
+      "staminaRecovery": 5
+    },
+    "price": 1500
   },
   {
     "id": "steel-protection-ring",
     "name": "钢铁庇护戒指",
     "description": "增加防御力 30点",
-    "bonus": { "defense": 30 }
+    "bonus": {
+      "defense": 30
+    },
+    "price": 2500
   },
   {
     "id": "havels-ring",
     "name": "哈维尔戒指",
     "description": "增加最大装备重量",
-    "bonus": { "maxEquipLoad": 40 }
+    "bonus": {
+      "maxEquipLoad": 40
+    },
+    "price": 4000
   },
   {
     "id": "favor-ring",
     "name": "恩惠戒指",
     "description": "全面提升HP、体力和装备重量",
-    "bonus": { "maxHP": 50, "maxStamina": 20, "maxEquipLoad": 20 }
+    "bonus": {
+      "maxHP": 50,
+      "maxStamina": 20,
+      "maxEquipLoad": 20
+    },
+    "price": 5000
   },
   {
     "id": "knight-ring",
     "name": "骑士戒指",
     "description": "增加力量 10点",
-    "bonus": { "strength": 10 }
+    "bonus": {
+      "strength": 10
+    },
+    "price": 3000
   },
   {
     "id": "hunter-ring",
     "name": "猎人戒指",
     "description": "增加敏捷 10点",
-    "bonus": { "dexterity": 10 }
+    "bonus": {
+      "dexterity": 10
+    },
+    "price": 3000
   },
   {
     "id": "scholar-ring",
     "name": "学者戒指",
     "description": "增加智力 10点",
-    "bonus": { "intelligence": 10 }
+    "bonus": {
+      "intelligence": 10
+    },
+    "price": 3000
   },
   {
     "id": "priestess-ring",
     "name": "圣女戒指",
     "description": "增加信仰 10点",
-    "bonus": { "faith": 10 }
+    "bonus": {
+      "faith": 10
+    },
+    "price": 3000
   },
   {
     "id": "covetous-gold-ring",
     "name": "贪欲金蛇戒指",
     "description": "增加灵魂获取量 20%",
-    "bonus": { "soulBonus": 0.2 }
+    "bonus": {
+      "soulBonus": 0.2
+    },
+    "price": 3500
   }
 ]

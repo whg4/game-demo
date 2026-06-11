@@ -1,4 +1,4 @@
-import type { DialogData } from '../types';
+import type { DialogData, DialogLine } from '../types';
 
 // 对话数据缓存
 let dialogDataCache: Map<string, DialogData> = new Map();
@@ -19,7 +19,16 @@ export class DialogSystem {
   private textTimer: number = 0;
   private charsPerSecond: number = 40;
   private isTextComplete: boolean = false;
-  private selectedChoice: number = 0;
+  private selectedChoiceIdx: number = 0;
+
+  /** 当前选择支索引（供引擎读取） */
+  get selectedChoice(): number { return this.selectedChoiceIdx; }
+  /** 当前对话行（供引擎判断是否有选择支） */
+  get currentLine(): DialogLine | null {
+    return this.currentDialog?.lines[this.currentLineIndex] ?? null;
+  }
+  /** 当前文字是否已完全显示 */
+  get isLineTextComplete(): boolean { return this.isTextComplete; }
 
   private static readonly BOX = {
     x: 100, y: 520, width: 1080, height: 160,
@@ -35,7 +44,7 @@ export class DialogSystem {
     this.textTimer = 0;
     this.isTextComplete = false;
     this.isActive = true;
-    this.selectedChoice = 0;
+    this.selectedChoiceIdx = 0;
   }
 
   update(deltaTime: number): void {
@@ -83,7 +92,7 @@ export class DialogSystem {
     this.displayedText = '';
     this.textTimer = 0;
     this.isTextComplete = false;
-    this.selectedChoice = 0;
+    this.selectedChoiceIdx = 0;
     return true;
   }
 
@@ -92,14 +101,14 @@ export class DialogSystem {
     const line = this.currentDialog.lines[this.currentLineIndex];
     if (!line?.choices) return;
     if (index < 0 || index >= line.choices.length) return;
-    this.selectedChoice = index;
+    this.selectedChoiceIdx = index;
   }
 
   confirmChoice(): string | null {
     if (!this.currentDialog) return null;
     const line = this.currentDialog.lines[this.currentLineIndex];
     if (!line?.choices) return null;
-    const choice = line.choices[this.selectedChoice];
+    const choice = line.choices[this.selectedChoiceIdx];
     return choice?.nextId ?? null;
   }
 
@@ -147,7 +156,7 @@ export class DialogSystem {
       const choiceY = y + bh - 20 - line.choices.length * 24;
       for (let i = 0; i < line.choices.length; i++) {
         const cy = choiceY + i * 24;
-        const isSelected = i === this.selectedChoice;
+        const isSelected = i === this.selectedChoiceIdx;
         ctx.font = isSelected ? 'bold 14px sans-serif' : '14px sans-serif';
         ctx.fillStyle = isSelected ? '#ffcc44' : '#888';
         ctx.fillText(`${isSelected ? '▸ ' : '  '}${line.choices[i].text}`, x + padding + 20, cy);

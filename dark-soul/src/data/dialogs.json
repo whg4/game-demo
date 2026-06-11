@@ -10,9 +10,18 @@
         "speaker": "防火女",
         "text": "篝火的光芒虽然微弱，但足以照亮前行的道路。",
         "choices": [
-          { "text": "这里是什么地方？", "nextId": "ask-place" },
-          { "text": "我该怎么做？", "nextId": "ask-goal" },
-          { "text": "再见。", "nextId": "farewell" }
+          {
+            "text": "这里是什么地方？",
+            "nextId": "ask-place"
+          },
+          {
+            "text": "我该怎么做？",
+            "nextId": "ask-goal"
+          },
+          {
+            "text": "再见。",
+            "nextId": "farewell"
+          }
         ]
       }
     ]
@@ -92,9 +101,18 @@
         "speaker": "游荡商人",
         "text": "这片聚落已经被空心人占据了，小心行事。",
         "choices": [
-          { "text": "告诉我关于这个地方", "nextId": "merchant-lore" },
-          { "text": "有什么好东西卖吗？", "nextId": "merchant-trade" },
-          { "text": "再见", "nextId": "merchant-bye" }
+          {
+            "text": "告诉我关于这个地方",
+            "nextId": "merchant-lore"
+          },
+          {
+            "text": "有什么好东西卖吗？",
+            "nextId": "merchant-trade"
+          },
+          {
+            "text": "再见",
+            "nextId": "merchant-bye"
+          }
         ]
       }
     ]
@@ -121,11 +139,17 @@
     "lines": [
       {
         "speaker": "游荡商人",
-        "text": "我现在没有货物可卖...但我在地上留了些有用的东西。"
-      },
-      {
-        "speaker": "游荡商人",
-        "text": "在下水道里找找，也许会有惊喜。"
+        "text": "看看我的货物吧...",
+        "choices": [
+          {
+            "text": "让我看看",
+            "nextId": "action:open-shop"
+          },
+          {
+            "text": "再想想",
+            "nextId": "merchant-bye"
+          }
+        ]
       }
     ]
   },

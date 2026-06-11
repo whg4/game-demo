@@ -8,7 +8,8 @@
     "weight": 2.0,
     "magicResist": 2,
     "fireResist": 3,
-    "description": "轻便的皮革头盔，提供基本防护。"
+    "description": "轻便的皮革头盔，提供基本防护。",
+    "price": 600
   },
   {
     "id": "leather-chest",
@@ -19,7 +20,8 @@
     "weight": 4.0,
     "magicResist": 4,
     "fireResist": 5,
-    "description": "轻便的皮革胸甲，不影响灵活度。"
+    "description": "轻便的皮革胸甲，不影响灵活度。",
+    "price": 1000
   },
   {
     "id": "leather-gloves",
@@ -30,7 +32,8 @@
     "weight": 1.5,
     "magicResist": 1,
     "fireResist": 2,
-    "description": "轻便的皮革手套。"
+    "description": "轻便的皮革手套。",
+    "price": 400
   },
   {
     "id": "leather-boots",
@@ -41,7 +44,8 @@
     "weight": 2.0,
     "magicResist": 2,
     "fireResist": 2,
-    "description": "轻便的皮革靴子，行动自如。"
+    "description": "轻便的皮革靴子，行动自如。",
+    "price": 500
   },
   {
     "id": "knight-helmet",
@@ -52,7 +56,8 @@
     "weight": 4.5,
     "magicResist": 5,
     "fireResist": 5,
-    "description": "坚固的骑士头盔，提供良好防护。"
+    "description": "坚固的骑士头盔，提供良好防护。",
+    "price": 1500
   },
   {
     "id": "knight-chest",
@@ -63,7 +68,8 @@
     "weight": 8.0,
     "magicResist": 8,
     "fireResist": 10,
-    "description": "厚重的骑士铠甲，防御力优秀。"
+    "description": "厚重的骑士铠甲，防御力优秀。",
+    "price": 2500
   },
   {
     "id": "knight-gloves",
@@ -74,7 +80,8 @@
     "weight": 3.0,
     "magicResist": 3,
     "fireResist": 4,
-    "description": "骑士铠甲配套手套。"
+    "description": "骑士铠甲配套手套。",
+    "price": 1000
   },
   {
     "id": "knight-boots",
@@ -85,7 +92,8 @@
     "weight": 4.0,
     "magicResist": 4,
     "fireResist": 5,
-    "description": "骑士铠甲配套靴子。"
+    "description": "骑士铠甲配套靴子。",
+    "price": 1200
   },
   {
     "id": "black-knight-helmet",
@@ -96,7 +104,8 @@
     "weight": 6.0,
     "magicResist": 8,
     "fireResist": 12,
-    "description": "黑骑士的焦黑头盔，抗火性极强。"
+    "description": "黑骑士的焦黑头盔，抗火性极强。",
+    "price": 3000
   },
   {
     "id": "black-knight-chest",
@@ -107,7 +116,8 @@
     "weight": 12.0,
     "magicResist": 12,
     "fireResist": 20,
-    "description": "黑骑士的焦黑铠甲，经过火焰淬炼。"
+    "description": "黑骑士的焦黑铠甲，经过火焰淬炼。",
+    "price": 5000
   },
   {
     "id": "black-knight-gloves",
@@ -118,7 +128,8 @@
     "weight": 4.5,
     "magicResist": 5,
     "fireResist": 8,
-    "description": "黑骑士铠甲配套手套。"
+    "description": "黑骑士铠甲配套手套。",
+    "price": 2000
   },
   {
     "id": "black-knight-boots",
@@ -129,6 +140,7 @@
     "weight": 5.5,
     "magicResist": 6,
     "fireResist": 10,
-    "description": "黑骑士铠甲配套靴子。"
+    "description": "黑骑士铠甲配套靴子。",
+    "price": 2500
   }
 ]

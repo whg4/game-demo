@@ -59,6 +59,7 @@ export type GameState =
   | 'inventory'
   | 'bonfire-menu'
   | 'dialog'
+  | 'shop'
   | 'death'
   | 'loading';
 
@@ -91,6 +92,7 @@ export interface WeaponData {
   range: number;
   comboLength: number;
   description: string;
+  price?: number;
 }
 
 // ── 防具数据结构 ──
@@ -104,6 +106,7 @@ export interface ArmorData {
   magicResist: number;
   fireResist: number;
   description: string;
+  price?: number;
 }
 
 // ── 物品数据结构 ──
@@ -118,6 +121,7 @@ export interface ItemData {
     type: 'heal' | 'restore-stamina' | 'cure-poison' | 'gain-souls' | 'gain-humanity';
     value: number;
   };
+  price?: number;
 }
 
 // ── 戒指数据结构 ──
@@ -130,6 +134,7 @@ export interface RingData {
     staminaRecovery?: number;
     soulBonus?: number;
   };
+  price?: number;
 }
 
 // ── 背包物品实例 ──

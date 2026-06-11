@@ -24,6 +24,7 @@ import { SaveSlotUI } from '../ui/save-slot-ui';
 import { Minimap } from '../ui/minimap';
 import { ScreenHintSystem } from '../ui/screen-hints';
 import { TouchControls } from '../ui/touch-controls';
+import { ShopUI } from '../ui/shop-ui';
 import { ParticleSystem } from '../effects/particle';
 import { DamageNumberSystem } from '../effects/damage-number';
 import { ScreenEffects } from '../effects/screen-effects';
@@ -66,6 +67,7 @@ export class GameEngine {
   readonly minimap: Minimap;
   readonly screenHints: ScreenHintSystem;
   readonly touchControls: TouchControls;
+  readonly shopUI: ShopUI;
   readonly particles: ParticleSystem;
   readonly damageNumbers: DamageNumberSystem;
   readonly screenEffects: ScreenEffects;
@@ -125,6 +127,7 @@ export class GameEngine {
     this.minimap = new Minimap();
     this.screenHints = new ScreenHintSystem();
     this.touchControls = new TouchControls(canvas);
+    this.shopUI = new ShopUI();
     this.particles = new ParticleSystem();
     this.damageNumbers = new DamageNumberSystem();
     this.screenEffects = new ScreenEffects();
@@ -226,6 +229,32 @@ export class GameEngine {
       RingSystem.equipRing(player, ringId, slot);
       this.screenHints.show('已装备戒指', '#cc88ff');
     };
+
+    // 商店回调
+    this.shopUI.onItemPurchased = (itemId, price) => {
+      const player = this.getPlayer() as Player | null;
+      if (!player) return;
+      if (player.stats.heldSouls < price) {
+        this.screenHints.show('灵魂不足', '#cc4444');
+        return;
+      }
+      player.stats.heldSouls -= price;
+      InventorySystem.addItem(player.inventory, itemId);
+      this.audio.playSFX('pickup');
+      this.screenHints.show('已购买物品', '#ffcc44');
+    };
+  }
+
+  /** 处理对话选择支中的 action: 前缀动作 */
+  private handleDialogAction(action: string): void {
+    const player = this.getPlayer() as Player | null;
+    if (action === 'open-shop') {
+      this.dialogSystem.close();
+      if (player) {
+        this.shopUI.open(player);
+        this.gameState = 'shop';
+      }
+    }
   }
 
   async init(): Promise<void> {
@@ -316,10 +345,32 @@ export class GameEngine {
         if (!this.bonfireUI.isActive) this.gameState = 'playing';
         break;
 
+      case 'shop':
+        if (player) this.shopUI.update(this.input, player);
+        if (!this.shopUI.isActive) this.gameState = 'playing';
+        break;
+
       case 'dialog':
         this.dialogSystem.update(dt);
+        // 选择支导航
+        if (this.input.isKeyPressed('ArrowUp') || this.input.isKeyPressed('KeyW')) {
+          this.dialogSystem.selectChoice(this.dialogSystem.selectedChoice - 1);
+        }
+        if (this.input.isKeyPressed('ArrowDown') || this.input.isKeyPressed('KeyS')) {
+          this.dialogSystem.selectChoice(this.dialogSystem.selectedChoice + 1);
+        }
         if (this.input.isKeyPressed('Space') || this.input.isKeyPressed('Enter')) {
-          this.dialogSystem.advance();
+          const line = this.dialogSystem.currentLine;
+          if (line?.choices && line.choices.length > 0 && this.dialogSystem.isLineTextComplete) {
+            const nextId = this.dialogSystem.confirmChoice();
+            if (nextId?.startsWith('action:')) {
+              this.handleDialogAction(nextId.substring(7));
+            } else if (nextId) {
+              this.dialogSystem.startDialog(nextId);
+            }
+          } else {
+            this.dialogSystem.advance();
+          }
         }
         if (!this.dialogSystem.isActive) this.gameState = 'playing';
         break;
@@ -639,6 +690,9 @@ export class GameEngine {
     }
     if (this.gameState === 'bonfire-menu' && player) {
       this.bonfireUI.render(ctx, w, h, player);
+    }
+    if (this.gameState === 'shop' && player) {
+      this.shopUI.render(ctx, w, h, player);
     }
     if (this.dialogSystem.isActive) {
       this.dialogSystem.render(ctx, w, h);

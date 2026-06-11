@@ -15,7 +15,8 @@
     "description": "恢复30点体力",
     "stackable": true,
     "maxStack": 10,
-    "effect": { "type": "restore-stamina", "value": 30 }
+    "effect": { "type": "restore-stamina", "value": 30 },
+    "price": 200
   },
   {
     "id": "divine-blessing",
@@ -24,7 +25,8 @@
     "description": "完全恢复生命值",
     "stackable": true,
     "maxStack": 3,
-    "effect": { "type": "heal", "value": 9999 }
+    "effect": { "type": "heal", "value": 9999 },
+    "price": 2000
   },
   {
     "id": "soul-of-lost-undead",
@@ -51,7 +53,8 @@
     "description": "恢复为人形态",
     "stackable": true,
     "maxStack": 99,
-    "effect": { "type": "gain-humanity", "value": 1 }
+    "effect": { "type": "gain-humanity", "value": 1 },
+    "price": 500
   },
   {
     "id": "titanite-shard",
@@ -59,7 +62,8 @@
     "type": "material",
     "description": "用于强化武器的基础材料",
     "stackable": true,
-    "maxStack": 99
+    "maxStack": 99,
+    "price": 300
   },
   {
     "id": "bone-shard",
@@ -76,7 +80,8 @@
     "description": "解除中毒状态",
     "stackable": true,
     "maxStack": 10,
-    "effect": { "type": "cure-poison", "value": 1 }
+    "effect": { "type": "cure-poison", "value": 1 },
+    "price": 150
   },
   {
     "id": "sage-soul",
