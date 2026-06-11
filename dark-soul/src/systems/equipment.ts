@@ -2,28 +2,33 @@ import type { EquipmentSlots, WeaponData, ArmorData } from '../types';
 import type { Player } from '../entities/player';
 import { InventorySystem } from './inventory';
 
-// 武器数据缓存（由外部注入）
+// 武器/防具数据缓存（由外部注入）
 let weaponDataCache: Map<string, WeaponData> = new Map();
 let armorDataCache: Map<string, ArmorData> = new Map();
 
+/** 注入武器数据缓存 */
 export function setWeaponDataCache(data: WeaponData[]): void {
   weaponDataCache = new Map(data.map((w) => [w.id, w]));
 }
 
+/** 注入防具数据缓存 */
 export function setArmorDataCache(data: ArmorData[]): void {
   armorDataCache = new Map(data.map((a) => [a.id, a]));
 }
 
+/** 根据 ID 获取武器数据 */
 export function getWeaponData(id: string): WeaponData | null {
   return weaponDataCache.get(id) ?? null;
 }
 
+/** 根据 ID 获取防具数据 */
 export function getArmorData(id: string): ArmorData | null {
   return armorDataCache.get(id) ?? null;
 }
 
+/** 装备系统 — 管理武器/防具的装备/卸下、重量计算和翻滚类型判定 */
 export class EquipmentSystem {
-  // 装备武器
+  /** 装备武器到指定槽位，超过装备重量上限时返回 false */
   static equipWeapon(player: Player, weaponId: string, slot: 'weapon1' | 'weapon2' = 'weapon1'): boolean {
     const weapon = getWeaponData(weaponId);
     if (!weapon) return false;
@@ -34,12 +39,12 @@ export class EquipmentSystem {
     return true;
   }
 
-  // 卸下装备
+  /** 卸下指定槽位的装备 */
   static unequip(player: Player, slot: keyof EquipmentSlots): void {
     player.equipment[slot] = null;
   }
 
-  // 装备防具
+  /** 装备防具到对应槽位（由 ArmorData.slot 决定），超重返回 false */
   static equipArmor(player: Player, armorId: string): boolean {
     const armor = getArmorData(armorId);
     if (!armor) return false;
@@ -55,7 +60,7 @@ export class EquipmentSystem {
     return true;
   }
 
-  // 获取当前装备总重量
+  /** 获取当前装备总重量（武器+防具） */
   static getEquippedWeight(player: Player): number {
     let total = 0;
     const eq = player.equipment;
@@ -70,12 +75,12 @@ export class EquipmentSystem {
     return total;
   }
 
-  // 获取重量比率
+  /** 获取装备重量比率（0-1+） */
   static getWeightRatio(player: Player): number {
     return EquipmentSystem.getEquippedWeight(player) / player.stats.maxEquipLoad;
   }
 
-  // 获取翻滚类型
+  /** 根据重量比率返回翻滚类型：<30%快滚，30-70%中滚，70-100%慢滚，>100%无法翻滚 */
   static getRollType(weightRatio: number): 'fast' | 'medium' | 'slow' | 'none' {
     if (weightRatio > 1.0) return 'none';
     if (weightRatio > 0.7) return 'slow';
@@ -83,20 +88,20 @@ export class EquipmentSystem {
     return 'fast';
   }
 
-  // 获取当前武器数据
+  /** 获取当前主手武器数据 */
   static getCurrentWeapon(player: Player): WeaponData | null {
     const weaponId = player.equipment.weapon1;
     return weaponId ? getWeaponData(weaponId) : null;
   }
 
-  // 切换武器槽
+  /** 交换主手和副手武器 */
   static switchWeaponSlot(player: Player): void {
     const temp = player.equipment.weapon1;
     player.equipment.weapon1 = player.equipment.weapon2;
     player.equipment.weapon2 = temp;
   }
 
-  // 获取总防御力
+  /** 获取所有已装备防具的总防御力 */
   static getTotalDefense(player: Player): number {
     let total = 0;
     const eq = player.equipment;

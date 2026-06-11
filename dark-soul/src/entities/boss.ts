@@ -20,9 +20,12 @@ interface BossAbility {
  * 所有能力动画通过 deltaTime 驱动，不使用外部计时器。
  */
 export class Boss extends Enemy {
+  /** Boss 唯一标识（如 'iudex-gundyr'） */
   bossId: string;
+  /** 当前战斗阶段（1/2/3） */
   currentPhase: BossPhase = 1;
   private phaseThresholds: number[] = [1.0, 0.5, 0.25];
+  /** 是否正在阶段转换动画中（期间无敌） */
   isTransitioning: boolean = false;
   private transitionTimer: number = 0;
   private transitionDuration: number = 1500;
@@ -68,6 +71,12 @@ export class Boss extends Enemy {
     x: number; y: number; life: number;
   }> = [];
 
+  /**
+   * @param position 初始位置
+   * @param data 敌人数据
+   * @param bossId Boss 唯一标识
+   * @param patrolPoints 巡逻路径
+   */
   constructor(position: Vector2, data: EnemyData, bossId: string, patrolPoints?: Vector2[]) {
     super(position, data, patrolPoints);
     this.bossId = bossId;
@@ -76,6 +85,7 @@ export class Boss extends Enemy {
     this.abilities = this.getPhase1Abilities();
   }
 
+  /** 每帧更新：阶段检测 + 技能动画 + 粒子效果 */
   update(deltaTime: number): void {
     if (this.isDead()) return;
 
@@ -199,6 +209,7 @@ export class Boss extends Enemy {
     this.dashTrailActive = false;
   }
 
+  /** 渲染 Boss 精灵、光环粒子和飞行轨迹粒子 */
   render(ctx: CanvasRenderingContext2D, camera: Camera): void {
     if (!this.active) return;
 
@@ -293,6 +304,7 @@ export class Boss extends Enemy {
     }
   }
 
+  /** 开始阶段转换：屏幕闪光 + 相机震动 + 无敌 + 速度/伤害提升 */
   startPhaseTransition(newPhase: BossPhase): void {
     this.isTransitioning = true;
     this.transitionTimer = this.transitionDuration;

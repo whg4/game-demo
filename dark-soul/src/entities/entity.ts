@@ -48,16 +48,19 @@ export abstract class Entity {
 
   onCollision?: (other: Entity) => void;
 
+  /** @param position 初始世界坐标 */
   constructor(position: Vector2) {
     this.id = `entity_${nextEntityId++}`;
     this.position = { ...position };
   }
 
+  /** 每帧更新：无敌帧计时 + 动画帧推进 */
   update(deltaTime: number): void {
     this.updateInvincibility(deltaTime);
     this.updateAnimation(deltaTime);
   }
 
+  /** 渲染实体精灵或占位矩形，子类可覆写 */
   render(ctx: CanvasRenderingContext2D, camera: Camera): void {
     if (!this.active) return;
 
@@ -103,6 +106,7 @@ export abstract class Entity {
     return dirMap[this.facing] ?? 0;
   }
 
+  /** 沿指定方向移动 @param speed 像素/秒 */
   move(direction: Vector2, speed: number, deltaTime: number): void {
     const normalized = vec2Normalize(direction);
     const dt = deltaTime / 1000;
@@ -135,6 +139,7 @@ export abstract class Entity {
     this.state = 'dead';
   }
 
+  /** 是否已死亡 */
   isDead(): boolean {
     return this.hp <= 0 || this.state === 'dead';
   }
@@ -165,6 +170,7 @@ export abstract class Entity {
     }
   }
 
+  /** 获取世界坐标系下的碰撞包围盒 */
   getWorldBounds(): Rect {
     return {
       x: this.position.x - this.bounds.width / 2 + this.bounds.x,
@@ -174,14 +180,17 @@ export abstract class Entity {
     };
   }
 
+  /** 到另一个实体的欧氏距离 */
   distanceTo(other: Entity): number {
     return vec2Distance(this.position, other.position);
   }
 
+  /** 指向另一个实体的归一化方向向量 */
   directionTo(other: Entity): Vector2 {
     return vec2Normalize(vec2Sub(other.position, this.position));
   }
 
+  /** 指向另一个实体的弧度角度 */
   angleTo(other: Entity): number {
     const dir = this.directionTo(other);
     return Math.atan2(dir.y, dir.x);

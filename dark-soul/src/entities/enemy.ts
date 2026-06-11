@@ -5,10 +5,15 @@ import { vec2Normalize, vec2Sub } from '../utils/math';
 import { chance } from '../utils/random';
 import { ArtGenerator } from '../effects/art-generator';
 
+/**
+ * 标准敌人类 — 实现 4 状态 AI（巡逻/警戒/战斗/撤退）、攻击、格挡、接触伤害和掉落。
+ */
 export class Enemy extends Entity {
+  /** 敌人基础数据（来自 enemies.json） */
   enemyData: EnemyData;
 
   // AI
+  /** 当前 AI 状态 */
   aiState: AIState = 'patrol';
   protected target: Entity | null = null;
   private patrolPoints: Vector2[];
@@ -18,10 +23,13 @@ export class Enemy extends Entity {
   private alertDuration: number = 1000;
 
   // 战斗
+  /** 是否正在攻击 */
   isAttacking: boolean = false;
   protected attackCooldownTimer: number = 0;
   private attackTimer: number = 0;
+  /** 是否可以格挡（精英/Boss 类敌人） */
   canBlock: boolean = false;
+  /** 是否正在格挡（受到伤害时减伤 70%） */
   isBlocking: boolean = false;
 
   // 配置
@@ -32,13 +40,20 @@ export class Enemy extends Entity {
   protected moveSpeed: number;
 
   // 掉落与奖励
+  /** 掉落物品列表（itemId + 掉落概率） */
   drops: Array<{ itemId: string; chance: number }>;
+  /** 击杀奖励灵魂数 */
   soulsReward: number;
 
   // 接触伤害
   private contactDamageTimer: number = 0;
   private contactDamageCooldown: number = 1000;
 
+  /**
+   * @param position 初始位置
+   * @param data 敌人数据（来自 enemies.json）
+   * @param patrolPoints 巡逻路径点，默认为出生位置
+   */
   constructor(position: Vector2, data: EnemyData, patrolPoints?: Vector2[]) {
     super(position);
     this.enemyData = data;
@@ -58,6 +73,7 @@ export class Enemy extends Entity {
     this.patrolPoints = patrolPoints ?? [{ ...position }];
   }
 
+  /** 每帧更新：AI 状态机 + 攻击冷却 */
   update(deltaTime: number): void {
     super.update(deltaTime);
     if (this.isDead()) return;
@@ -66,6 +82,7 @@ export class Enemy extends Entity {
     this.updateAttackCooldown(deltaTime);
   }
 
+  /** 渲染敌人精灵、攻击范围和血条 */
   render(ctx: CanvasRenderingContext2D, camera: import('../core/camera').Camera): void {
     if (!this.active) return;
 
@@ -241,6 +258,7 @@ export class Enemy extends Entity {
 
   // ── 攻击 ──
 
+  /** 执行攻击：延迟后判定伤害，支持弹反检测 */
   performAttack(): void {
     this.isAttacking = true;
     this.attackTimer = this.attackDelay;
@@ -273,7 +291,7 @@ export class Enemy extends Entity {
     }, this.attackDelay);
   }
 
-  // 接触伤害
+  /** 检测接触伤害：靠近玩家时造成 30% 攻击力伤害，有冷却 */
   checkContactDamage(player: Player, deltaTime: number): void {
     if (this.isDead() || !this.active) return;
     if (this.contactDamageTimer > 0) {
@@ -286,7 +304,7 @@ export class Enemy extends Entity {
     }
   }
 
-  // 掉落物品
+  /** 根据掉落概率随机生成掉落物列表 */
   rollDrops(): Array<{ itemId: string; quantity: number }> {
     const result: Array<{ itemId: string; quantity: number }> = [];
     for (const drop of this.drops) {
@@ -297,6 +315,7 @@ export class Enemy extends Entity {
     return result;
   }
 
+  /** 进入格挡状态（800ms），期间受伤减 70% */
   performBlock(): void {
     this.isBlocking = true;
     setTimeout(() => {
@@ -310,8 +329,7 @@ export class Enemy extends Entity {
     }
   }
 
-  // ── 受伤 ──
-
+  /** 受到伤害：格挡减伤 70%，被击后进入战斗状态 */
   takeDamage(amount: number, source?: Entity): void {
     if (this.isInvincible || this.isDead()) return;
 
@@ -337,8 +355,7 @@ export class Enemy extends Entity {
     }
   }
 
-  // ── 死亡 ──
-
+  /** 死亡：设为非活动状态，掉落由外部系统处理 */
   die(): void {
     this.state = 'dead';
     this.active = false;
