@@ -1,3 +1,4 @@
+/** 死亡界面 — 渐入黑屏 + 文字 + 重生提示 */
 export class DeathScreen {
   private alpha: number = 0;
   private textAlpha: number = 0;

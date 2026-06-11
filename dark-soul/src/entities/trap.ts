@@ -14,6 +14,7 @@ export interface TrapConfig {
   warningTime: number;
 }
 
+/** 陷阱实体 — 尖刺/箭矢等环境伤害源，玩家进入范围时触发 */
 export class Trap {
   config: TrapConfig;
   isActive: boolean = false;

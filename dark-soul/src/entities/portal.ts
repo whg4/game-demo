@@ -4,6 +4,7 @@ import type { Camera } from '../core/camera';
 import type { Vector2 } from '../types';
 import { ArtGenerator } from '../effects/art-generator';
 
+/** 传送门实体 — Boss 击杀后激活，交互传送至下一关卡 */
 export class Portal extends Entity {
   targetLevelId: string;
   targetSpawn: Vector2;

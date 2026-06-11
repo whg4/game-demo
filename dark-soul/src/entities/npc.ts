@@ -5,6 +5,7 @@ import type { Vector2, DialogData } from '../types';
 import { getDialogData } from '../ui/dialog';
 import { ArtGenerator } from '../effects/art-generator';
 
+/** NPC 实体 — 接近时显示对话提示，交互触发对话系统 */
 export class NPC extends Entity {
   npcId: string;
   name: string;

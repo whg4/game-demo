@@ -4,6 +4,7 @@ import type { GameEngine } from '../core/engine';
 import type { Vector2 } from '../types';
 import { ArtGenerator } from '../effects/art-generator';
 
+/** 篝火实体 — 休息恢复/升级/存档/传送，火焰粒子动画 */
 export class Bonfire extends Entity {
   bonfireId: string;
   name: string;

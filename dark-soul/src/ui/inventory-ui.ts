@@ -22,6 +22,7 @@ interface DisplayItem {
   scaling?: { str: number; dex: number; int: number; fth: number };
 }
 
+/** 背包/装备界面 — 7 分类 Tab、装备对比面板、装备/使用/丢弃操作 */
 export class InventoryUI {
   isActive: boolean = false;
   private selectedCategory: number = 0;

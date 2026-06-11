@@ -14,6 +14,7 @@ interface Particle {
   gravity: number;
 }
 
+/** 粒子系统 — 通用粒子发射/更新/渲染，支持火焰/治愈/攻击等效果 */
 export class ParticleSystem {
   particles: Particle[] = [];
   maxParticles: number = 500;

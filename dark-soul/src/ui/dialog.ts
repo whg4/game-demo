@@ -11,6 +11,7 @@ export function getDialogData(id: string): DialogData | null {
   return dialogDataCache.get(id) ?? null;
 }
 
+/** 对话系统 — 打字机效果、选择支导航、对话跳转 */
 export class DialogSystem {
   isActive: boolean = false;
   private currentDialog: DialogData | null = null;

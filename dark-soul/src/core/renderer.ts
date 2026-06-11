@@ -1,5 +1,6 @@
 import type { Rect } from '../types';
 
+/** Canvas 渲染器 — 管理画布尺寸、清屏和渲染上下文 */
 export class Renderer {
   readonly ctx: CanvasRenderingContext2D;
   readonly canvas: HTMLCanvasElement;

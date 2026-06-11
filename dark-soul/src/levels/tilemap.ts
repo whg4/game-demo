@@ -20,6 +20,7 @@ interface MapObject {
   properties: Record<string, any>;
 }
 
+/** 瓦片地图 — 多层渲染、碰撞层、对象层（篝火/敌人/陷阱等） */
 export class Tilemap {
   layers: TileLayer[];
   objects: MapObject[];

@@ -4,6 +4,7 @@ interface AssetManifest {
   fonts: Record<string, string>;
 }
 
+/** 资源加载器 — 异步加载图片/音频/字体资源，支持进度回调 */
 export class AssetLoader {
   private images: Map<string, HTMLImageElement> = new Map();
   private audioBuffers: Map<string, AudioBuffer> = new Map();

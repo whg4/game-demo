@@ -24,6 +24,7 @@ export interface ProjectileConfig {
   radius?: number;
 }
 
+/** 投射物实体 — 法术弹/箭矢等飞行伤害源 */
 export class Projectile extends Entity {
   damage: number;
   damageType: DamageType;

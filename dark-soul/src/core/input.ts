@@ -1,6 +1,7 @@
 import type { Vector2 } from '../types';
 import type { Camera } from './camera';
 
+/** 输入管理器 — 键盘按键状态、鼠标位置、按帧检测 */
 export class InputManager {
   private keysDown: Set<string> = new Set();
   private keysPressed: Set<string> = new Set();

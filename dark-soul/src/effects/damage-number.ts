@@ -11,6 +11,7 @@ interface DamageNumber {
   velocity: Vector2;
 }
 
+/** 伤害数字系统 — 受击时弹出浮动数字（普通/暴击/玩家受伤/治愈） */
 export class DamageNumberSystem {
   numbers: DamageNumber[] = [];
 

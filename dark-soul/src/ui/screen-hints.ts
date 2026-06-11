@@ -6,6 +6,7 @@ interface ScreenHint {
   y: number;
 }
 
+/** 屏幕提示系统 — 短暂显示在屏幕中央的操作提示文字 */
 export class ScreenHintSystem {
   private hints: ScreenHint[] = [];
   private static readonly BASE_Y = 300;

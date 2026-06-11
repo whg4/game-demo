@@ -18,6 +18,7 @@ export interface Quest {
   rewards: { souls?: number; items?: string[] };
 }
 
+/** 任务系统 — 任务跟踪、目标更新、完成回调 */
 export class QuestSystem {
   private quests: Map<string, Quest> = new Map();
   private completedQuests: Set<string> = new Set();

@@ -1,3 +1,4 @@
+/** 音频管理器 — BGM 播放/切换、SFX 播放、主音量/BGM/SFX 分轨控制 */
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;

@@ -30,6 +30,7 @@ const MERCHANT_STOCK: ShopItem[] = [
   { itemId: 'chloranthy-ring', type: 'ring', price: 1500 },
 ];
 
+/** 商店界面 — 商品列表/详情/购买，灵魂货币系统 */
 export class ShopUI {
   isActive: boolean = false;
   private shopItems: ShopItem[] = [];

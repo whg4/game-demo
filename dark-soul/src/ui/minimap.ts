@@ -4,6 +4,7 @@ import type { Player } from '../entities/player';
 import { Enemy } from '../entities/enemy';
 import { Bonfire } from '../entities/bonfire';
 
+/** 小地图 — 右上角显示地图轮廓 + 玩家/敌人/篝火标记 */
 export class Minimap {
   private width: number = 150;
   private height: number = 120;

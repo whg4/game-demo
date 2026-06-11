@@ -6,6 +6,7 @@ import { Lever, Gate } from '../entities/lever';
 import { HiddenWall } from '../entities/hidden-wall';
 import { SummonSign } from '../entities/summon';
 
+/** 存档系统 — LocalStorage 多槽位存档/读档，支持存档数据序列化 */
 export class SaveSystem {
   private storageKey = 'dark-souls-web-save';
 

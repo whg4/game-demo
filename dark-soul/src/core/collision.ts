@@ -16,6 +16,7 @@ const COLLISION_MATRIX: Record<CollisionLayer, CollisionLayer[]> = {
 // 空间分区网格大小
 const CELL_SIZE = 128;
 
+/** 碰撞系统 — 空间分区宽相位 + AABB 窄相位，基于碰撞层矩阵过滤 */
 export class CollisionSystem {
   // 空间分区网格
   private grid: Map<string, Entity[]> = new Map();

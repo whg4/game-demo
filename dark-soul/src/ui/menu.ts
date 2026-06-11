@@ -7,6 +7,7 @@ interface MenuParticle {
   life: number; maxLife: number; size: number; color: string;
 }
 
+/** 主菜单 — 新游戏/继续/设置，粒子背景动画 */
 export class MainMenu {
   private selectedOption: number = 0;
   private options: string[] = ['新的游戏', '继续游戏', '设置'];

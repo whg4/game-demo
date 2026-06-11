@@ -8,6 +8,7 @@ import { getArmorData } from '../systems/equipment';
 import { getRingData } from '../systems/rings';
 import { ArtGenerator } from '../effects/art-generator';
 
+/** 物品掉落实体 — 敌人死亡或宝箱掉落的可拾取物品 */
 export class ItemDrop extends Entity {
   itemId: string;
   quantity: number;

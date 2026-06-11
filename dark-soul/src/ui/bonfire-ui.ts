@@ -9,6 +9,7 @@ export interface TeleportDestination {
   levelId: string;
 }
 
+/** 篝火菜单 — 休息/升级/强化武器/传送/离开 */
 export class BonfireUI {
   isActive: boolean = false;
   private selectedOption: number = 0;

@@ -3,6 +3,7 @@ import type { Enemy } from '../entities/enemy';
 import type { Camera } from '../core/camera';
 import { clamp } from '../utils/math';
 
+/** 游戏内 HUD — HP/体力条（含延迟追赶动画）、灵魂数、Boss 血条 */
 export class HUD {
   // 布局常量
   private static readonly HP_BAR = { x: 20, y: 660, width: 250, height: 20 };

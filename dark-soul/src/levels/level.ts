@@ -3,6 +3,7 @@ import type { GameEngine } from '../core/engine';
 import type { Camera } from '../core/camera';
 import type { Entity } from '../entities/entity';
 
+/** 关卡基类 — 管理地图、实体列表、加载/卸载/更新/渲染 */
 export abstract class Level {
   id: string;
   name: string;

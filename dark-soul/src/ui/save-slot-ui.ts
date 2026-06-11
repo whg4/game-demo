@@ -1,6 +1,7 @@
 import type { InputManager } from '../core/input';
 import type { SaveSystem } from '../systems/save';
 
+/** 存档槽位选择界面 — 3 个存档槽位的保存/加载选择 */
 export class SaveSlotUI {
   isActive: boolean = false;
   private selectedSlot: number = 0;

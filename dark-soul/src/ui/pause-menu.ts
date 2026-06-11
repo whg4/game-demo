@@ -1,3 +1,4 @@
+/** 暂停菜单 — 继续/设置/返回主菜单 */
 export class PauseMenu {
   isActive: boolean = false;
   private selectedOption: number = 0;

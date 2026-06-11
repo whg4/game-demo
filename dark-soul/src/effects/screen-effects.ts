@@ -4,6 +4,7 @@ interface ScreenFlash {
   duration: number;
 }
 
+/** 屏幕特效 — 闪光（Boss 阶段转换）、暗角（低血量）、受击闪烁 */
 export class ScreenEffects {
   private flash: ScreenFlash | null = null;
   private vignetteAlpha: number = 0;

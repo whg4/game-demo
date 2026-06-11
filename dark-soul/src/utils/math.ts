@@ -1,7 +1,8 @@
 import type { Vector2, Rect, Direction } from '../types';
 
-// ── 向量运算 ──
+// ── 向量/矩形/数学工具函数 ──
 
+/** 创建二维向量 */
 export function vec2(x: number, y: number): Vector2 {
   return { x, y };
 }
