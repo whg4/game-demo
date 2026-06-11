@@ -70,10 +70,9 @@ export class RingSystem {
     player.stats.intelligence = base.intelligence + (bonuses.intelligence ?? 0);
     player.stats.faith = base.faith + (bonuses.faith ?? 0);
 
-    // 体力恢复加成（通过扩展属性存储）
-    (player as any)._ringStaminaRecovery = bonuses.staminaRecovery ?? 0;
-    (player as any)._ringDefense = bonuses.defense ?? 0;
-    (player as any)._ringSoulBonus = bonuses.soulBonus ?? 0;
+    player._ringStaminaRecovery = bonuses.staminaRecovery ?? 0;
+    player._ringDefense = bonuses.defense ?? 0;
+    player._ringSoulBonus = bonuses.soulBonus ?? 0;
 
     // 确保当前 HP 不超过新的 maxHP
     player.hp = Math.min(player.hp, player.stats.maxHP);
