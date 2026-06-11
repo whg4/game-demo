@@ -107,7 +107,7 @@ export class Player extends Entity {
     };
 
     this.equipment = {
-      weapon1: 'long-sword',
+      weapon1: 'rusted-sword',
       weapon2: null,
       helmet: null,
       chest: null,

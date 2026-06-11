@@ -2,9 +2,9 @@
   {
     "id": "life-ring",
     "name": "生命戒指",
-    "description": "增加最大HP 100点",
+    "description": "增加最大HP 150点",
     "bonus": {
-      "maxHP": 100
+      "maxHP": 150
     },
     "price": 2000
   },
@@ -89,6 +89,6 @@
     "bonus": {
       "soulBonus": 0.2
     },
-    "price": 3500
+    "price": 2000
   }
 ]

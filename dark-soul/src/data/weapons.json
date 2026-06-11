@@ -117,15 +117,15 @@
     "id": "black-knight-sword",
     "name": "黑骑士剑",
     "type": "greatsword",
-    "damage": 240,
+    "damage": 210,
     "scaling": {
       "str": 0.8,
       "dex": 0.3,
       "int": 0,
       "fth": 0
     },
-    "weight": 7.0,
-    "staminaCost": 18,
+    "weight": 9.0,
+    "staminaCost": 22,
     "attackSpeed": 550,
     "range": 34,
     "comboLength": 2,
@@ -193,7 +193,7 @@
     "id": "sage-staff",
     "name": "结晶法杖",
     "type": "staff",
-    "damage": 80,
+    "damage": 100,
     "scaling": {
       "str": 0,
       "dex": 0,
@@ -206,6 +206,6 @@
     "range": 130,
     "comboLength": 1,
     "description": "结晶老者留下的法杖，智力加成极高",
-    "price": 3000
+    "price": 2500
   }
 ]
