@@ -60,10 +60,10 @@
     "id": "rusted-sword",
     "name": "生锈直剑",
     "type": "straight-sword",
-    "damage": 80,
+    "damage": 95,
     "scaling": {
-      "str": 0.3,
-      "dex": 0.3,
+      "str": 0.4,
+      "dex": 0.4,
       "int": 0,
       "fth": 0
     },

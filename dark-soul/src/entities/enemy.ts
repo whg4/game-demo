@@ -299,7 +299,7 @@ export class Enemy extends Entity {
       return;
     }
     if (this.distanceTo(player) < 20) {
-      player.takeDamage(Math.floor(this.enemyData.damage * 0.3), this);
+      player.takeDamage(Math.floor(this.enemyData.damage * 0.5), this);
       this.contactDamageTimer = this.contactDamageCooldown;
     }
   }

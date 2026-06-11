@@ -6,6 +6,7 @@ import type { Camera } from '../core/camera';
 import { vec2Normalize, vec2Sub, vec2FromAngle } from '../utils/math';
 import { chance } from '../utils/random';
 import { ArtGenerator } from '../effects/art-generator';
+import enemiesData from '../data/enemies.json';
 
 interface BossAbility {
   name: string;
@@ -39,11 +40,12 @@ export class Boss extends Enemy {
   private phaseSpeedMultiplier: number = 1;
 
   // ── 技能动画状态（替代 setTimeout / rAF / setInterval）──
-  private abilityState: 'none' | 'windup' | 'dash' | 'combo-hit' | 'aoe-cast' = 'none';
+  private abilityState: 'none' | 'windup' | 'dash' | 'combo-hit' | 'aoe-cast' | 'summoning' = 'none';
   private abilityTimer: number = 0;
   private abilityTarget: IEntity | null = null;
   private abilityDamage: number = 0;
   private abilityRange: number = 0;
+  private windupType: string = 'melee';
 
   // 冲刺相关
   private dashDirection: Vector2 = { x: 0, y: 0 };
@@ -59,6 +61,11 @@ export class Boss extends Enemy {
   private comboInterval: number = 250;
   private comboTimer: number = 0;
   private comboDamage: number = 0;
+
+  // 召唤相关
+  private summonCount: number = 0;
+  private summonMax: number = 0;
+  private summonTimer: number = 0;
 
   // Boss特效
   private auraParticles: Array<{
@@ -135,7 +142,22 @@ export class Boss extends Enemy {
         break;
 
       case 'dash':
-        // 冲刺移动
+        // 瞬移：dashSpeed=0 时直接传送到目标身后
+        if (this.dashSpeed === 0 && this.abilityTimer <= 0) {
+          if (this.abilityTarget && !this.abilityTarget.isDead()) {
+            const targetPos = (this.abilityTarget as any).position;
+            const behind = vec2Normalize(vec2Sub(this.position, targetPos));
+            this.position = {
+              x: targetPos.x + behind.x * 30,
+              y: targetPos.y + behind.y * 30,
+            };
+            this.abilityTarget.takeDamage(Math.floor(this.dashDamage * this.phaseDamageMultiplier), this);
+          }
+          this.endAbility();
+          break;
+        }
+
+        // 普通冲刺移动
         this.position.x += this.dashDirection.x * this.dashSpeed * (deltaTime / 1000);
         this.position.y += this.dashDirection.y * this.dashSpeed * (deltaTime / 1000);
 
@@ -182,9 +204,25 @@ export class Boss extends Enemy {
             const dist = this.distanceTo(this.abilityTarget as any);
             if (dist <= this.abilityRange) {
               this.abilityTarget.takeDamage(Math.floor(this.abilityDamage * this.phaseDamageMultiplier), this);
+              // 石化凝视：减速debuff
+              if (this.windupType === 'petrify' && 'petrifyTimer' in this.abilityTarget) {
+                (this.abilityTarget as any).petrifyTimer = 3000;
+              }
             }
           }
           this.isInvincible = false;
+          this.endAbility();
+        }
+        break;
+
+      case 'summoning':
+        this.summonTimer -= deltaTime;
+        if (this.summonTimer <= 0 && this.summonCount < this.summonMax) {
+          this.spawnSummonedEnemy();
+          this.summonCount++;
+          this.summonTimer = 800;
+        }
+        if (this.summonCount >= this.summonMax) {
           this.endAbility();
         }
         break;
@@ -192,10 +230,38 @@ export class Boss extends Enemy {
   }
 
   private executeWindupAttack(): void {
-    // 横扫斩击命中检测
     if (this.abilityTarget && !this.abilityTarget.isDead()) {
-      if (this.distanceTo(this.abilityTarget as any) <= this.abilityRange) {
-        this.abilityTarget.takeDamage(Math.floor(this.abilityDamage * this.phaseDamageMultiplier), this);
+      const dist = this.distanceTo(this.abilityTarget as any);
+
+      switch (this.windupType) {
+        case 'magic-bolt':
+          // 魔法弹幕：远程攻击，无视距离
+          this.abilityTarget.takeDamage(Math.floor(this.abilityDamage * this.phaseDamageMultiplier), this);
+          break;
+
+        case 'bone-spear':
+          // 骨矛：远程攻击
+          if (dist <= this.abilityRange) {
+            this.abilityTarget.takeDamage(Math.floor(this.abilityDamage * this.phaseDamageMultiplier), this);
+          }
+          break;
+
+        case 'petrify':
+          // 石化凝视：AOE施法
+          if (dist <= this.abilityRange) {
+            this.abilityTarget.takeDamage(Math.floor(this.abilityDamage * this.phaseDamageMultiplier), this);
+            if ('petrifyTimer' in this.abilityTarget) {
+              (this.abilityTarget as any).petrifyTimer = 3000;
+            }
+          }
+          break;
+
+        default:
+          // 普通近战横扫
+          if (dist <= this.abilityRange) {
+            this.abilityTarget.takeDamage(Math.floor(this.abilityDamage * this.phaseDamageMultiplier), this);
+          }
+          break;
       }
     }
     this.endAbility();
@@ -207,6 +273,30 @@ export class Boss extends Enemy {
     this.state = 'idle';
     this.abilityTarget = null;
     this.dashTrailActive = false;
+  }
+
+  private spawnSummonedEnemy(): void {
+    const skeletonData = (enemiesData as EnemyData[]).find((e: EnemyData) => e.id === 'skeleton');
+    if (!skeletonData || !this.engine) return;
+
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 40 + Math.random() * 30;
+    const pos: Vector2 = {
+      x: this.position.x + Math.cos(angle) * dist,
+      y: this.position.y + Math.sin(angle) * dist,
+    };
+
+    // 召唤骷髅：半血、半伤、无掉落、不奖励灵魂
+    const summonData: EnemyData = {
+      ...skeletonData,
+      baseHP: Math.floor(skeletonData.baseHP * 0.5),
+      damage: Math.floor(skeletonData.damage * 0.5),
+      soulsReward: 0,
+      drops: [],
+    };
+
+    const enemy = new Enemy(pos, summonData, [pos]);
+    this.engine.addEntity(enemy);
   }
 
   /** 渲染 Boss 精灵、光环粒子和飞行轨迹粒子 */
@@ -404,9 +494,41 @@ export class Boss extends Enemy {
     this.performAttack();
   }
 
-  // ── 阶段1技能 ──
+  // ── 阶段技能（按 bossId 差异化）──
 
   private getPhase1Abilities(): BossAbility[] {
+    switch (this.bossId) {
+      case 'crystal-sage':    return this.crystalSageP1();
+      case 'cathedral-guardian': return this.cathedralGuardianP1();
+      case 'skeleton-lord':   return this.skeletonLordP1();
+      case 'twin-princes':    return this.twinPrincesP1();
+      default:                return this.ashJudgeP1();
+    }
+  }
+
+  private getPhase2Abilities(): BossAbility[] {
+    switch (this.bossId) {
+      case 'crystal-sage':    return [...this.crystalSageP1(), ...this.crystalSageP2()];
+      case 'cathedral-guardian': return [...this.cathedralGuardianP1(), ...this.cathedralGuardianP2()];
+      case 'skeleton-lord':   return [...this.skeletonLordP1(), ...this.skeletonLordP2()];
+      case 'twin-princes':    return [...this.twinPrincesP1(), ...this.twinPrincesP2()];
+      default:                return [...this.ashJudgeP1(), ...this.ashJudgeP2()];
+    }
+  }
+
+  private getPhase3Abilities(): BossAbility[] {
+    switch (this.bossId) {
+      case 'crystal-sage':    return [...this.crystalSageP1(), ...this.crystalSageP2(), ...this.crystalSageP3()];
+      case 'cathedral-guardian': return [...this.cathedralGuardianP1(), ...this.cathedralGuardianP2(), ...this.cathedralGuardianP3()];
+      case 'skeleton-lord':   return [...this.skeletonLordP1(), ...this.skeletonLordP2(), ...this.skeletonLordP3()];
+      case 'twin-princes':    return [...this.twinPrincesP1(), ...this.twinPrincesP2(), ...this.twinPrincesP3()];
+      default:                return [...this.ashJudgeP1(), ...this.ashJudgeP2(), ...this.ashJudgeP3()];
+    }
+  }
+
+  // ── Ash Judge (灰烬审判者) ── 原有技能组
+
+  private ashJudgeP1(): BossAbility[] {
     return [
       {
         name: '横扫斩击',
@@ -417,6 +539,7 @@ export class Boss extends Enemy {
           boss.isAttacking = true;
           boss.state = 'attacking';
           boss.abilityState = 'windup';
+          boss.windupType = 'melee';
           boss.abilityTimer = 400;
           boss.abilityTarget = target;
           boss.abilityDamage = 50;
@@ -445,11 +568,8 @@ export class Boss extends Enemy {
     ];
   }
 
-  // ── 阶段2技能 ──
-
-  private getPhase2Abilities(): BossAbility[] {
+  private ashJudgeP2(): BossAbility[] {
     return [
-      ...this.getPhase1Abilities(),
       {
         name: '火焰冲刺',
         cooldown: 4000,
@@ -472,11 +592,8 @@ export class Boss extends Enemy {
     ];
   }
 
-  // ── 阶段3技能 ──
-
-  private getPhase3Abilities(): BossAbility[] {
+  private ashJudgeP3(): BossAbility[] {
     return [
-      ...this.getPhase2Abilities(),
       {
         name: '混沌火焰AOE',
         cooldown: 6000,
@@ -487,6 +604,7 @@ export class Boss extends Enemy {
           boss.state = 'attacking';
           boss.isInvincible = true;
           boss.abilityState = 'aoe-cast';
+          boss.windupType = 'melee';
           boss.abilityTimer = 800;
           boss.abilityTarget = target;
           boss.abilityDamage = 80;
@@ -496,7 +614,7 @@ export class Boss extends Enemy {
       {
         name: '狂暴连击',
         cooldown: 5000,
-        damage: 35,
+        damage: 25,
         range: 45,
         execute: (boss, target) => {
           boss.isAttacking = true;
@@ -506,7 +624,430 @@ export class Boss extends Enemy {
           boss.comboHits = 0;
           boss.comboMaxHits = 5;
           boss.comboInterval = 250;
-          boss.comboTimer = 0; // 立即开始第一次打击
+          boss.comboTimer = 0;
+          boss.comboDamage = 25;
+        },
+      },
+    ];
+  }
+
+  // ── Crystal Sage (结晶老者) ── 魔法远程 + 瞬移
+
+  private crystalSageP1(): BossAbility[] {
+    return [
+      {
+        name: '魔法弹幕',
+        cooldown: 2500,
+        damage: 55,
+        range: 200,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'windup';
+          boss.windupType = 'magic-bolt';
+          boss.abilityTimer = 600;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 55;
+          boss.abilityRange = 200;
+        },
+      },
+      {
+        name: '瞬移',
+        cooldown: 5000,
+        damage: 0,
+        range: 300,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'dash';
+          boss.abilityTimer = 200;
+          boss.abilityTarget = target;
+          boss.dashDirection = { x: 0, y: 0 };
+          boss.dashSpeed = 0;
+          boss.dashDuration = 0;
+          boss.dashDamage = 0;
+          boss.dashRange = 30;
+          boss.dashTrailActive = false;
+        },
+      },
+    ];
+  }
+
+  private crystalSageP2(): BossAbility[] {
+    return [
+      {
+        name: '分身术',
+        cooldown: 20000,
+        damage: 0,
+        range: 400,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.isInvincible = true;
+          boss.abilityState = 'aoe-cast';
+          boss.windupType = 'melee';
+          boss.abilityTimer = 1000;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 0;
+          boss.abilityRange = 400;
+        },
+      },
+    ];
+  }
+
+  private crystalSageP3(): BossAbility[] {
+    return [
+      {
+        name: '三重魔法弹幕',
+        cooldown: 3000,
+        damage: 45,
+        range: 250,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'combo-hit';
+          boss.abilityTarget = target;
+          boss.comboHits = 0;
+          boss.comboMaxHits = 3;
+          boss.comboInterval = 400;
+          boss.comboTimer = 0;
+          boss.comboDamage = 45;
+        },
+      },
+      {
+        name: '魔法爆破',
+        cooldown: 8000,
+        damage: 90,
+        range: 120,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.isInvincible = true;
+          boss.abilityState = 'aoe-cast';
+          boss.windupType = 'melee';
+          boss.abilityTimer = 1000;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 90;
+          boss.abilityRange = 120;
+        },
+      },
+    ];
+  }
+
+  // ── Cathedral Guardian (教堂守卫) ── 重型坦克 + 神圣系
+
+  private cathedralGuardianP1(): BossAbility[] {
+    return [
+      {
+        name: '重击',
+        cooldown: 2500,
+        damage: 70,
+        range: 55,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'windup';
+          boss.windupType = 'melee';
+          boss.abilityTimer = 600;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 70;
+          boss.abilityRange = 55;
+        },
+      },
+      {
+        name: '盾牌冲锋',
+        cooldown: 4000,
+        damage: 50,
+        range: 130,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'dash';
+          boss.abilityTimer = 350;
+          boss.abilityTarget = target;
+          boss.dashDirection = boss.directionTo(target as any);
+          boss.dashSpeed = 380;
+          boss.dashDuration = 350;
+          boss.dashDamage = 50;
+          boss.dashRange = 50;
+          boss.dashTrailActive = false;
+        },
+      },
+    ];
+  }
+
+  private cathedralGuardianP2(): BossAbility[] {
+    return [
+      {
+        name: '神圣光柱',
+        cooldown: 5000,
+        damage: 65,
+        range: 110,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.isInvincible = true;
+          boss.abilityState = 'aoe-cast';
+          boss.windupType = 'melee';
+          boss.abilityTimer = 700;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 65;
+          boss.abilityRange = 110;
+        },
+      },
+    ];
+  }
+
+  private cathedralGuardianP3(): BossAbility[] {
+    return [
+      {
+        name: '石化凝视',
+        cooldown: 8000,
+        damage: 40,
+        range: 100,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.isInvincible = true;
+          boss.abilityState = 'aoe-cast';
+          boss.windupType = 'petrify';
+          boss.abilityTimer = 500;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 40;
+          boss.abilityRange = 100;
+        },
+      },
+      {
+        name: '狂暴连击',
+        cooldown: 6000,
+        damage: 30,
+        range: 50,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'combo-hit';
+          boss.abilityTarget = target;
+          boss.comboHits = 0;
+          boss.comboMaxHits = 4;
+          boss.comboInterval = 300;
+          boss.comboTimer = 0;
+          boss.comboDamage = 30;
+        },
+      },
+    ];
+  }
+
+  // ── Skeleton Lord (骷髅王) ── 召唤系 + 毒
+
+  private skeletonLordP1(): BossAbility[] {
+    return [
+      {
+        name: '横扫斩击',
+        cooldown: 2000,
+        damage: 45,
+        range: 50,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'windup';
+          boss.windupType = 'melee';
+          boss.abilityTimer = 400;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 45;
+          boss.abilityRange = 50;
+        },
+      },
+      {
+        name: '骨矛',
+        cooldown: 3000,
+        damage: 55,
+        range: 180,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'windup';
+          boss.windupType = 'bone-spear';
+          boss.abilityTimer = 500;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 55;
+          boss.abilityRange = 180;
+        },
+      },
+    ];
+  }
+
+  private skeletonLordP2(): BossAbility[] {
+    return [
+      {
+        name: '召唤骷髅',
+        cooldown: 15000,
+        damage: 0,
+        range: 400,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'summoning';
+          boss.abilityTarget = target;
+          boss.summonCount = 0;
+          boss.summonMax = 2;
+          boss.summonTimer = 0;
+        },
+      },
+    ];
+  }
+
+  private skeletonLordP3(): BossAbility[] {
+    return [
+      {
+        name: '死亡领域',
+        cooldown: 8000,
+        damage: 60,
+        range: 120,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.isInvincible = true;
+          boss.abilityState = 'aoe-cast';
+          boss.windupType = 'melee';
+          boss.abilityTimer = 800;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 60;
+          boss.abilityRange = 120;
+        },
+      },
+      {
+        name: '骨矛连发',
+        cooldown: 4000,
+        damage: 40,
+        range: 200,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'combo-hit';
+          boss.abilityTarget = target;
+          boss.comboHits = 0;
+          boss.comboMaxHits = 3;
+          boss.comboInterval = 350;
+          boss.comboTimer = 0;
+          boss.comboDamage = 40;
+        },
+      },
+    ];
+  }
+
+  // ── Twin Princes (双王子) ── 瞬移斩击 + 协同
+
+  private twinPrincesP1(): BossAbility[] {
+    return [
+      {
+        name: '协同斩击',
+        cooldown: 2000,
+        damage: 60,
+        range: 50,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'windup';
+          boss.windupType = 'melee';
+          boss.abilityTimer = 350;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 60;
+          boss.abilityRange = 50;
+        },
+      },
+      {
+        name: '瞬移斩',
+        cooldown: 4000,
+        damage: 50,
+        range: 200,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'dash';
+          boss.abilityTimer = 200;
+          boss.abilityTarget = target;
+          boss.dashDirection = { x: 0, y: 0 };
+          boss.dashSpeed = 0;
+          boss.dashDuration = 0;
+          boss.dashDamage = 50;
+          boss.dashRange = 30;
+          boss.dashTrailActive = false;
+        },
+      },
+    ];
+  }
+
+  private twinPrincesP2(): BossAbility[] {
+    return [
+      {
+        name: '洛里斯火球',
+        cooldown: 3500,
+        damage: 70,
+        range: 200,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'windup';
+          boss.windupType = 'magic-bolt';
+          boss.abilityTimer = 500;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 70;
+          boss.abilityRange = 200;
+        },
+      },
+      {
+        name: '瞬移连击',
+        cooldown: 6000,
+        damage: 40,
+        range: 200,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'combo-hit';
+          boss.abilityTarget = target;
+          boss.comboHits = 0;
+          boss.comboMaxHits = 3;
+          boss.comboInterval = 300;
+          boss.comboTimer = 0;
+          boss.comboDamage = 40;
+        },
+      },
+    ];
+  }
+
+  private twinPrincesP3(): BossAbility[] {
+    return [
+      {
+        name: '合体重击',
+        cooldown: 7000,
+        damage: 100,
+        range: 110,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.isInvincible = true;
+          boss.abilityState = 'aoe-cast';
+          boss.windupType = 'melee';
+          boss.abilityTimer = 900;
+          boss.abilityTarget = target;
+          boss.abilityDamage = 100;
+          boss.abilityRange = 110;
+        },
+      },
+      {
+        name: '连续瞬移斩',
+        cooldown: 5000,
+        damage: 35,
+        range: 250,
+        execute: (boss, target) => {
+          boss.isAttacking = true;
+          boss.state = 'attacking';
+          boss.abilityState = 'combo-hit';
+          boss.abilityTarget = target;
+          boss.comboHits = 0;
+          boss.comboMaxHits = 4;
+          boss.comboInterval = 350;
+          boss.comboTimer = 0;
           boss.comboDamage = 35;
         },
       },

@@ -48,7 +48,7 @@ export class Player extends Entity {
   dodgeDirection: Vector2 = { x: 0, y: 1 };
 
   // 无敌
-  iFrameDuration: number = 300;
+  iFrameDuration: number = 220;
 
   // 攻击命中标记（每段攻击每个敌人只命中一次）
   private attackHitEntities: Set<string> = new Set();
@@ -68,6 +68,9 @@ export class Player extends Entity {
   poisonTimer: number = 0;
   private poisonDamageRate: number = 5; // 每秒掉血
   private poisonTickTimer: number = 0;
+
+  // 石化凝视debuff（减速）
+  petrifyTimer: number = 0;
 
   // 武器强化等级 (weaponId → level, 0~10)
   weaponReinforceLevels: Map<string, number> = new Map();
@@ -130,6 +133,7 @@ export class Player extends Entity {
 
     this.updateStamina(deltaTime);
     this.updatePoison(deltaTime);
+    this.updatePetrify(deltaTime);
     this.updateDodge(deltaTime);
     this.updateAttack(deltaTime);
     this.checkAttackHit();
@@ -246,7 +250,8 @@ export class Player extends Entity {
 
     // 标准化对角线移动
     const dir = vec2Normalize({ x: dx, y: dy });
-    this.move(dir, this.moveSpeed, deltaTime);
+    const speed = this.petrifyTimer > 0 ? this.moveSpeed * 0.5 : this.moveSpeed;
+    this.move(dir, speed, deltaTime);
     this.state = 'walking';
   }
 
@@ -455,6 +460,13 @@ export class Player extends Entity {
     this.poisonTickTimer = 500;
   }
 
+  private updatePetrify(deltaTime: number): void {
+    if (this.petrifyTimer > 0) {
+      this.petrifyTimer -= deltaTime;
+      if (this.petrifyTimer <= 0) this.petrifyTimer = 0;
+    }
+  }
+
   // ── 闪避更新 ──
 
   private updateDodge(deltaTime: number): void {
@@ -565,7 +577,7 @@ export class Player extends Entity {
 
     // 防具减伤（含戒指加成）
     const totalDefense = EquipmentSystem.getTotalDefense(this) + this._ringDefense;
-    finalDamage = Math.max(1, finalDamage - Math.floor(totalDefense * 0.5));
+    finalDamage = Math.max(1, finalDamage - Math.floor(totalDefense * 0.3));
 
     // 格挡减伤
     if (this.isBlocking && source) {
