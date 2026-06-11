@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0a0a0a; width: 1280px; height: 960px; overflow: hidden; font-family: Georgia, 'Times New Roman', serif; }
+  .board { width: 1280px; height: 960px; position: relative; background: linear-gradient(135deg, #0d0b08 0%, #1a1410 50%, #0d0b08 100%); }
+
+  /* Title */
+  .title { position: absolute; top: 28px; left: 50px; color: #c89850; font-size: 28px; letter-spacing: 8px; text-transform: uppercase; font-weight: normal; }
+  .subtitle { position: absolute; top: 62px; left: 50px; color: #665533; font-size: 11px; letter-spacing: 4px; }
+
+  /* Color Palette */
+  .palette { position: absolute; top: 100px; left: 50px; }
+  .palette-label { color: #665533; font-size: 9px; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 8px; }
+  .swatches { display: flex; gap: 4px; }
+  .swatch { width: 48px; height: 48px; border: 1px solid #332a1a; position: relative; }
+  .swatch-label { position: absolute; bottom: -16px; left: 0; color: #554422; font-size: 7px; font-family: monospace; width: 48px; text-align: center; }
+
+  /* Tile Samples */
+  .tiles { position: absolute; top: 100px; left: 400px; }
+  .tile-grid { display: grid; grid-template-columns: repeat(8, 32px); gap: 2px; }
+  .tile { width: 32px; height: 32px; border: 1px solid #221a0e; }
+
+  /* Sprite Placeholders */
+  .sprites { position: absolute; top: 100px; right: 50px; }
+  .sprite-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .sprite { width: 32px; height: 32px; border: 1px solid #332a1a; background: #1a1410; }
+  .sprite-label { color: #665533; font-size: 8px; margin-top: 4px; text-align: center; width: 32px; }
+
+  /* UI Elements */
+  .ui-section { position: absolute; top: 340px; left: 50px; }
+  .hp-bar-outer { width: 200px; height: 18px; border: 2px solid #8b7355; background: #1a0a0a; position: relative; margin: 8px 0; }
+  .hp-bar-inner { height: 100%; background: linear-gradient(180deg, #cc3333 0%, #881111 100%); width: 72%; }
+  .stamina-bar { width: 200px; height: 12px; border: 2px solid #6b7355; background: #0a1a0a; margin: 8px 0; }
+  .stamina-inner { height: 100%; background: linear-gradient(180deg, #44aa44 0%, #226622 100%); width: 85%; }
+
+  /* Dialog Box */
+  .dialog-box { position: absolute; top: 520px; left: 50px; width: 400px; height: 120px; background: rgba(10,8,5,0.92); border: 2px solid #8b7355; padding: 16px; }
+  .dialog-speaker { color: #c89850; font-size: 12px; margin-bottom: 8px; letter-spacing: 2px; }
+  .dialog-line { border-top: 1px solid #3a2a15; padding-top: 8px; }
+  .dialog-text { color: #bbaa88; font-size: 13px; line-height: 1.6; }
+
+  /* Items */
+  .items { position: absolute; top: 340px; right: 50px; }
+  .item-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .item-icon { width: 24px; height: 24px; border: 1px solid #8b7355; display: flex; align-items: center; justify-content: center; }
+  .item-name { color: #aa9977; font-size: 11px; }
+  .item-price { color: #c89850; font-size: 10px; margin-left: auto; }
+
+  /* Boss HP */
+  .boss-bar { position: absolute; top: 500px; left: 500px; width: 500px; }
+  .boss-name { color: #c89850; font-size: 10px; letter-spacing: 3px; text-align: center; margin-bottom: 4px; }
+  .boss-hp-outer { width: 500px; height: 14px; border: 2px solid #8b7355; background: #1a0a0a; }
+  .boss-hp-inner { height: 100%; background: linear-gradient(180deg, #dd4444 0%, #882222 100%); width: 60%; }
+
+  /* Decorative Elements */
+  .divider { position: absolute; height: 1px; background: linear-gradient(90deg, transparent 0%, #3a2a15 20%, #3a2a15 80%, transparent 100%); }
+  .ornament { position: absolute; color: #3a2a15; font-size: 14px; letter-spacing: 4px; }
+
+  /* Font Specimens */
+  .fonts { position: absolute; bottom: 50px; left: 50px; }
+  .font-sample { color: #8b7355; margin-bottom: 4px; }
+  .font-sample.title-font { font-size: 20px; font-family: Georgia, serif; letter-spacing: 6px; }
+  .font-sample.body-font { font-size: 12px; font-family: 'Segoe UI', sans-serif; letter-spacing: 1px; }
+  .font-sample.mono-font { font-size: 10px; font-family: 'Courier New', monospace; }
+
+  /* Version */
+  .version { position: absolute; bottom: 20px; right: 50px; color: #332a1a; font-size: 8px; letter-spacing: 2px; }
+
+  /* Material Samples */
+  .materials { position: absolute; bottom: 50px; left: 500px; display: flex; gap: 8px; }
+  .material { width: 64px; height: 64px; border: 1px solid #332a1a; }
+</style>
+</head>
+<body>
+<div class="board">
+  <!-- Title -->
+  <div class="title">Ember Realism</div>
+  <div class="subtitle">Visual Style Reference — Dark Souls Web v0.5</div>
+
+  <!-- Divider -->
+  <div class="divider" style="top: 88px; left: 50px; width: 1180px;"></div>
+
+  <!-- Color Palette -->
+  <div class="palette">
+    <div class="palette-label">Core Palette</div>
+    <div class="swatches">
+      <div><div class="swatch" style="background: #0d0b08;"></div><div class="swatch-label">#0d0b08</div></div>
+      <div><div class="swatch" style="background: #1a1410;"></div><div class="swatch-label">#1a1410</div></div>
+      <div><div class="swatch" style="background: #2a2018;"></div><div class="swatch-label">#2a2018</div></div>
+      <div><div class="swatch" style="background: #4a3828;"></div><div class="swatch-label">#4a3828</div></div>
+      <div><div class="swatch" style="background: #8b7355;"></div><div class="swatch-label">#8b7355</div></div>
+      <div><div class="swatch" style="background: #c89850;"></div><div class="swatch-label">#c89850</div></div>
+      <div><div class="swatch" style="background: #cc3333;"></div><div class="swatch-label">#cc3333</div></div>
+      <div><div class="swatch" style="background: #44aa44;"></div><div class="swatch-label">#44aa44</div></div>
+      <div><div class="swatch" style="background: #4488cc;"></div><div class="swatch-label">#4488cc</div></div>
+      <div><div class="swatch" style="background: #cc88ff;"></div><div class="swatch-label">#cc88ff</div></div>
+    </div>
+  </div>
+
+  <!-- Tile Samples -->
+  <div class="tiles">
+    <div class="palette-label">Tile Patterns (32×32)</div>
+    <div class="tile-grid">
+      <!-- Stone floor pattern -->
+      <div class="tile" style="background: #3a3028;"></div>
+      <div class="tile" style="background: #382e26;"></div>
+      <div class="tile" style="background: #3c322a;"></div>
+      <div class="tile" style="background: #362c24;"></div>
+      <div class="tile" style="background: #3a3028;"></div>
+      <div class="tile" style="background: #3e342c;"></div>
+      <div class="tile" style="background: #382e26;"></div>
+      <div class="tile" style="background: #3a3028;"></div>
+      <!-- Wall pattern -->
+      <div class="tile" style="background: #2a2018;"></div>
+      <div class="tile" style="background: #282016;"></div>
+      <div class="tile" style="background: #2c221a;"></div>
+      <div class="tile" style="background: #262016;"></div>
+      <div class="tile" style="background: #2a2018;"></div>
+      <div class="tile" style="background: #2e241c;"></div>
+      <div class="tile" style="background: #282016;"></div>
+      <div class="tile" style="background: #2a2018;"></div>
+      <!-- Dark variant -->
+      <div class="tile" style="background: #1a1410;"></div>
+      <div class="tile" style="background: #18120e;"></div>
+      <div class="tile" style="background: #1c1612;"></div>
+      <div class="tile" style="background: #16120e;"></div>
+      <div class="tile" style="background: #1a1410;"></div>
+      <div class="tile" style="background: #1e1814;"></div>
+      <div class="tile" style="background: #18120e;"></div>
+      <div class="tile" style="background: #1a1410;"></div>
+    </div>
+  </div>
+
+  <!-- Sprite Placeholders -->
+  <div class="sprites">
+    <div class="palette-label">Entity Sprites (32×32)</div>
+    <div class="sprite-row">
+      <div><div class="sprite" style="background: #5577aa;"></div><div class="sprite-label">Player</div></div>
+      <div><div class="sprite" style="background: #cc4444;"></div><div class="sprite-label">Undead</div></div>
+      <div><div class="sprite" style="background: #cccc88;"></div><div class="sprite-label">Skeleton</div></div>
+      <div><div class="sprite" style="background: #884422;"></div><div class="sprite-label">Rat</div></div>
+      <div><div class="sprite" style="background: #cc8800;"></div><div class="sprite-label">Hollow</div></div>
+    </div>
+    <div class="sprite-row">
+      <div><div class="sprite" style="background: #cc0000;"></div><div class="sprite-label">Boss</div></div>
+      <div><div class="sprite" style="background: #ff8800;"></div><div class="sprite-label">Gargoyle</div></div>
+      <div><div class="sprite" style="background: #884488;"></div><div class="sprite-label">Priest</div></div>
+      <div><div class="sprite" style="background: #444444;"></div><div class="sprite-label">Knight</div></div>
+      <div><div class="sprite" style="background: #ffcc44;"></div><div class="sprite-label">NPC</div></div>
+    </div>
+    <div class="palette-label" style="margin-top: 12px;">Environment</div>
+    <div class="sprite-row">
+      <div><div class="sprite" style="background: #ff6600;"></div><div class="sprite-label">Bonfire</div></div>
+      <div><div class="sprite" style="background: #88aaff;"></div><div class="sprite-label">Portal</div></div>
+      <div><div class="sprite" style="background: #ffcc44;"></div><div class="sprite-label">Summon</div></div>
+      <div><div class="sprite" style="background: #666644;"></div><div class="sprite-label">Lever</div></div>
+      <div><div class="sprite" style="background: #444444;"></div><div class="sprite-label">Gate</div></div>
+    </div>
+  </div>
+
+  <!-- UI Elements -->
+  <div class="ui-section">
+    <div class="palette-label">HUD Elements</div>
+    <div class="hp-bar-outer"><div class="hp-bar-inner"></div></div>
+    <div class="stamina-bar"><div class="stamina-inner"></div></div>
+    <div style="color: #c89850; font-size: 11px; margin-top: 4px;">灵魂数: 12,450</div>
+  </div>
+
+  <!-- Dialog Box -->
+  <div class="dialog-box">
+    <div class="dialog-speaker">游荡商人</div>
+    <div class="dialog-line"></div>
+    <div class="dialog-text">看看我的货物吧...</div>
+    <div style="margin-top: 12px;">
+      <div style="color: #ffcc44; font-size: 12px;">▸ 让我看看</div>
+      <div style="color: #888; font-size: 12px; margin-top: 4px;">  再想想</div>
+    </div>
+  </div>
+
+  <!-- Items -->
+  <div class="items">
+    <div class="palette-label">Item Icons (24×24)</div>
+    <div class="item-row">
+      <div class="item-icon" style="background: #224422;"><span style="color: #44cc44; font-size: 14px;">✦</span></div>
+      <div class="item-name">原素瓶</div>
+      <div class="item-price">—</div>
+    </div>
+    <div class="item-row">
+      <div class="item-icon" style="background: #224422;"><span style="color: #88cc44; font-size: 14px;">♣</span></div>
+      <div class="item-name">绿花草</div>
+      <div class="item-price">200 灵魂</div>
+    </div>
+    <div class="item-row">
+      <div class="item-icon" style="background: #222244;"><span style="color: #aaaaff; font-size: 14px;">†</span></div>
+      <div class="item-name">长剑</div>
+      <div class="item-price">1,000 灵魂</div>
+    </div>
+    <div class="item-row">
+      <div class="item-icon" style="background: #222244;"><span style="color: #88aaff; font-size: 14px;">❚</span></div>
+      <div class="item-name">骑士铠甲</div>
+      <div class="item-price">2,500 灵魂</div>
+    </div>
+    <div class="item-row">
+      <div class="item-icon" style="background: #2a1a2a;"><span style="color: #cc88ff; font-size: 14px;">◈</span></div>
+      <div class="item-name">生命戒指</div>
+      <div class="item-price">2,000 灵魂</div>
+    </div>
+    <div class="item-row">
+      <div class="item-icon" style="background: #3a2a1a;"><span style="color: #cc8844; font-size: 14px;">◆</span></div>
+      <div class="item-name">楔形石碎片</div>
+      <div class="item-price">300 灵魂</div>
+    </div>
+  </div>
+
+  <!-- Boss HP -->
+  <div class="boss-bar">
+    <div class="boss-name">灰 审 判 者</div>
+    <div class="boss-hp-outer"><div class="boss-hp-inner"></div></div>
+  </div>
+
+  <!-- Materials -->
+  <div class="materials">
+    <div class="material" style="background: linear-gradient(135deg, #3a3028, #2a2018);"></div>
+    <div class="material" style="background: linear-gradient(135deg, #2a2018, #1a1410);"></div>
+    <div class="material" style="background: linear-gradient(135deg, #4a3828, #3a2818);"></div>
+    <div class="material" style="background: linear-gradient(135deg, #1a1a1a, #0a0a0a);"></div>
+  </div>
+
+  <!-- Font Specimens -->
+  <div class="fonts">
+    <div class="palette-label">Typography</div>
+    <div class="font-sample title-font">DARK SOULS WEB</div>
+    <div class="font-sample body-font">火焰链接之墓穴 — 不死聚落 — 幽邃教堂</div>
+    <div class="font-sample mono-font">HP 760/760 | STA 140/140 | SOULS 12450</div>
+  </div>
+
+  <div class="version">EMBER REALISM — STYLE GUIDE v0.1</div>
+
+  <!-- Ornamental elements -->
+  <div class="ornament" style="top: 88px; right: 50px;">◆ ◆ ◆</div>
+  <div class="ornament" style="bottom: 80px; left: 350px;">—</div>
+</div>
+</body>
+</html>
