@@ -221,17 +221,7 @@
 
 ### 7.1 JSDoc 注释
 
-已完成: `Entity`、`Player`、`GameEngine` 核心类
-
-待补充（约 40+ 文件）:
-
-| 目录 | 文件 |
-|---|---|
-| `systems/` | stats.ts, equipment.ts, inventory.ts, save.ts, quest.ts, rings.ts |
-| `ui/` | hud.ts, menu.ts, inventory-ui.ts, bonfire-ui.ts, dialog.ts, death-screen.ts, pause-menu.ts, save-slot-ui.ts, minimap.ts, screen-hints.ts, touch-controls.ts |
-| `effects/` | particle.ts, damage-number.ts, screen-effects.ts, art-generator.ts |
-| `entities/` | enemy.ts, boss.ts, npc.ts, bonfire.ts, portal.ts, trap.ts, item-drop.ts, projectile.ts, hidden-wall.ts, lever.ts, summon.ts |
-| `levels/` | level.ts, tilemap.ts, level-01~05.ts, level-hub.ts |
+✅ 已完成: 所有 45+ 源文件均已添加 class/function-level JSDoc 注释
 | `core/` | renderer.ts, input.ts, camera.ts, collision.ts, asset-loader.ts, audio.ts |
 | `utils/` | math.ts, random.ts |
 
@@ -266,7 +256,7 @@
 | UI 增强 | 1 周 | P3 | ✅ 已完成（装备对比/从背包装备/召唤确认/商店/对话导航） |
 | 功能测试 | 1 周 | P3 | ❌ 未开始 |
 | 部署配置 | 1-2 天 | P3 | ❌ 未开始（CI 已配置） |
-| 文档补全 | 2-3 天 | P3 | ⚠️ 部分完成 |
+| 文档补全 | 2-3 天 | P3 | ✅ JSDoc 已完成，README 已更新 |
 | 技术债务清理 | 1-2 天 | P3 | ✅ 已完成（ring.ts as any 清理） |
 
 **总计**: 约 8-12 周（2-3 个月）
